@@ -1,0 +1,364 @@
+export type DataProvenance = "official" | "user_reviewed" | "ai_generated";
+
+export type QuestionValidationStatus =
+  | "validated"
+  | "pending_review"
+  | "annulled"
+  | "key_changed";
+
+export type QuestionDifficulty = "facil" | "media" | "dificil";
+export type AlternativeLetter = "A" | "B" | "C" | "D" | "E";
+export type IncidenceLevel = "alta" | "media" | "baixa" | "sem_historico";
+export type EditalDiffStatus = "mantido" | "novo" | "removido" | "alterado";
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  fullName: string;
+  displayName: string;
+  passwordHash: string;
+  targetContestId: string;
+  dailyHoursGoal: number;
+  dailyQuestionsGoal: number;
+  avatarInitials: string;
+  bio: string;
+  createdAt: string;
+}
+
+export interface ExamBoard {
+  id: string;
+  name: string;
+  shortName: string;
+}
+
+export interface Contest {
+  id: string;
+  slug: string;
+  name: string;
+  shortName: string;
+  institution: string;
+  state: string;
+  isPrimary: boolean;
+  accentColor: string;
+  description: string;
+  status: string;
+}
+
+export interface Position {
+  id: string;
+  contestId: string;
+  name: string;
+  code: string;
+  educationLevel: string;
+}
+
+export interface Subject {
+  id: string;
+  contestId: string;
+  name: string;
+  shortName: string;
+  color: string;
+  weight: number;
+  orderIndex: number;
+}
+
+export interface Topic {
+  id: string;
+  subjectId: string;
+  name: string;
+}
+
+export interface Exam {
+  id: string;
+  contestId: string;
+  positionId: string;
+  examBoardId: string;
+  title: string;
+  year: number;
+  sourceName: string;
+  totalQuestions: number;
+  provenance: DataProvenance;
+  importedAt: string;
+}
+
+export interface Alternative {
+  letter: AlternativeLetter;
+  content: string;
+  commentary?: string;
+}
+
+export interface AnswerKeyChange {
+  date: string;
+  previousLetter: AlternativeLetter | null;
+  newLetter: AlternativeLetter | null;
+  reason: string;
+  changedBy: string;
+}
+
+export interface AnswerKey {
+  questionId: string;
+  correctLetter: AlternativeLetter;
+  explanation: string;
+  legalReference?: string;
+  bibliographicReference?: string;
+  validatedBy: string;
+  provenance: DataProvenance;
+  isAnnulled: boolean;
+  changeHistory: AnswerKeyChange[];
+  updatedAt: string;
+}
+
+export interface Question {
+  id: string;
+  code: string;
+  contestId: string;
+  positionId: string;
+  examBoardId: string;
+  examId?: string;
+  subjectId: string;
+  topicId: string;
+  topicName: string;
+  year: number;
+  difficulty: QuestionDifficulty;
+  statement: string;
+  alternatives: Alternative[];
+  answerKey: AnswerKey;
+  originLabel: string;
+  validationStatus: QuestionValidationStatus;
+  provenance: DataProvenance;
+  reviewRecommendation: string;
+  isFavorite: boolean;
+  markedForReview: boolean;
+}
+
+export interface UserAnswer {
+  id: string;
+  userId: string;
+  questionId: string;
+  contestId: string;
+  subjectId: string;
+  topicName: string;
+  selectedLetter: AlternativeLetter;
+  correctLetter: AlternativeLetter;
+  isCorrect: boolean;
+  hadDifficulty: boolean;
+  timeSpentSeconds: number;
+  answeredAt: string; // ISO date string
+}
+
+export interface ErrorRecord {
+  id: string;
+  userId: string;
+  questionId: string;
+  contestId: string;
+  subjectId: string;
+  topicName: string;
+  errorCount: number;
+  reattemptCount: number;
+  resolvedAfterRetry: boolean;
+  personalNotes: string;
+  errorReason: string;
+  isReviewed: boolean;
+  lastErrorAt: string;
+  reviewedAt?: string;
+}
+
+export interface StudySession {
+  id: string;
+  userId: string;
+  contestId: string;
+  subjectId: string;
+  topicName: string;
+  mode: "manual" | "cronometro";
+  durationMinutes: number;
+  questionsSolved: number;
+  questionsCorrect: number;
+  notes: string;
+  sessionDate: string; // YYYY-MM-DD
+  startedAt?: string;
+  endedAt?: string;
+  dedupFingerprint?: string;
+  createdAt: string;
+}
+
+export type CalendarActivityType = "estudo" | "questoes" | "revisao" | "simulado";
+export type CalendarActivityStatus = "planejada" | "concluida" | "nao_realizada";
+
+export interface StudyCalendarItem {
+  id: string;
+  userId: string;
+  contestId: string;
+  subjectId: string;
+  topicName: string;
+  activityType: CalendarActivityType;
+  scheduledDate: string; // YYYY-MM-DD
+  startTime: string; // HH:mm
+  plannedMinutes: number;
+  actualMinutes: number;
+  plannedQuestions: number;
+  actualQuestions: number;
+  status: CalendarActivityStatus;
+  notes: string;
+}
+
+export type GoalPeriod = "diaria" | "semanal" | "mensal";
+export type GoalMetricType = "horas" | "questoes" | "revisoes";
+
+export interface StudyGoal {
+  id: string;
+  userId: string;
+  contestId: string;
+  subjectId?: string;
+  title: string;
+  period: GoalPeriod;
+  metricType: GoalMetricType;
+  targetValue: number;
+  isActive: boolean;
+  approvedByUser: boolean;
+  createdAt: string;
+}
+
+export type FlashcardMastery = "novo" | "dificuldade" | "medio" | "dominado";
+
+export interface Flashcard {
+  id: string;
+  userId: string;
+  contestId: string;
+  subjectId: string;
+  topicName: string;
+  front: string;
+  back: string;
+  legalBasis?: string;
+  provenance: DataProvenance;
+  masteryLevel: FlashcardMastery;
+  reviewCount: number;
+  nextReviewDate: string; // YYYY-MM-DD
+  createdAt: string;
+}
+
+export interface ReviewRecord {
+  id: string;
+  userId: string;
+  contestId: string;
+  subjectId: string;
+  topicName: string;
+  questionId?: string;
+  reason: string;
+  intervalDays: number;
+  easeFactor: number;
+  repetitions: number;
+  status: "pendente" | "concluida";
+  scheduledFor: string; // YYYY-MM-DD
+  completedAt?: string;
+  createdAt: string;
+}
+
+export interface EditalTopic {
+  id: string;
+  editalId: string;
+  subjectId: string;
+  subjectName: string;
+  topicTitle: string;
+  subtopics: string[];
+  diffStatus: EditalDiffStatus;
+  diffNote?: string;
+  orderIndex: number;
+}
+
+export interface EditalDocument {
+  id: string;
+  contestId: string;
+  positionId: string;
+  examBoardId: string;
+  title: string;
+  year: number;
+  fileName: string;
+  rawExcerpt: string;
+  isCurrent: boolean;
+  provenance: DataProvenance;
+  importedAt: string;
+  topics: EditalTopic[];
+}
+
+export interface QuestionClassification {
+  id: string;
+  contestId: string;
+  subjectId: string;
+  editalTopicId?: string;
+  topicName: string;
+  subtopicName: string;
+  questionCount: number;
+  percentage: number;
+  incidenceLevel: IncidenceLevel;
+  examsAnalyzed: number;
+  provenance: DataProvenance;
+  manuallyVerified: boolean;
+  inCurrentEdital: boolean;
+  updatedAt: string;
+}
+
+export interface StudyRecommendation {
+  id: string;
+  userId: string;
+  contestId: string;
+  subjectId?: string;
+  agentRole: "professor" | "analista" | "assistente";
+  title: string;
+  rationale: string;
+  suggestedAction: string;
+  actionPayload?: {
+    type: "create_goal" | "schedule_review" | "add_calendar";
+    title: string;
+    subjectId?: string;
+    targetValue?: number;
+    metricType?: GoalMetricType;
+    period?: GoalPeriod;
+  };
+  status: "pendente" | "aprovada" | "recusada";
+  provenance: DataProvenance;
+  createdAt: string;
+}
+
+export interface TimerState {
+  isRunning: boolean;
+  isPaused: boolean;
+  startedAtEpoch: number | null;
+  accumulatedSeconds: number;
+  contestId: string;
+  subjectId: string;
+  topicName: string;
+}
+
+export interface AiSettings {
+  mode: "local_grounded" | "external_api";
+  provider: "gemini" | "openai";
+  apiKey: string;
+  model: string;
+  apiCallsCount: number;
+}
+
+export interface AppDatabase {
+  version: number;
+  user: UserProfile;
+  isAuthenticated: boolean;
+  activeContestId: string;
+  examBoards: ExamBoard[];
+  contests: Contest[];
+  positions: Position[];
+  subjects: Subject[];
+  topics: Topic[];
+  exams: Exam[];
+  questions: Question[];
+  userAnswers: UserAnswer[];
+  errorRecords: ErrorRecord[];
+  studySessions: StudySession[];
+  studyCalendar: StudyCalendarItem[];
+  studyGoals: StudyGoal[];
+  flashcards: Flashcard[];
+  reviewRecords: ReviewRecord[];
+  editalDocuments: EditalDocument[];
+  questionClassifications: QuestionClassification[];
+  studyRecommendations: StudyRecommendation[];
+  timer: TimerState;
+  aiSettings: AiSettings;
+}

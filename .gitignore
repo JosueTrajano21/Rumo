@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# next.js
+.next/
+out/
+
+# netlify
+.netlify/
+
+# misc
+.DS_Store
+*.pem
+.env
+.env*.local
+npm-debug.log*
+tsconfig.tsbuildinfo
