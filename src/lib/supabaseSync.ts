@@ -1,6 +1,61 @@
 import { SupabaseClient } from "@supabase/supabase-js";
-import { AppDatabase } from "@/types/domain";
+import { AppDatabase, ThemeMode, UserProfile } from "@/types/domain";
 import { computeSha256Hex, extractSanitizedStudyData, SanitizedBackupData } from "./backup";
+
+/**
+ * Associa explicitamente todos os registros pessoais do workspace ao user_id real do Supabase Auth (Etapa 2).
+ */
+export function bindDatabaseToUserId(
+  db: AppDatabase,
+  userId: string,
+  email: string
+): AppDatabase {
+  return {
+    ...db,
+    user: {
+      ...db.user,
+      id: userId,
+      email: email || db.user.email,
+    },
+    userAnswers: db.userAnswers.map((a) => ({ ...a, userId })),
+    errorRecords: db.errorRecords.map((e) => ({ ...e, userId })),
+    studySessions: db.studySessions.map((s) => ({ ...s, userId })),
+    studyCalendar: db.studyCalendar.map((c) => ({ ...c, userId })),
+    studyGoals: db.studyGoals.map((g) => ({ ...g, userId })),
+    flashcards: db.flashcards.map((f) => ({ ...f, userId })),
+    reviewRecords: db.reviewRecords.map((r) => ({ ...r, userId })),
+    studyRecommendations: db.studyRecommendations.map((r) => ({ ...r, userId })),
+  };
+}
+
+/**
+ * Mantém a tabela relacional public.users sincronizada com o perfil da usuária autenticada (id = auth.uid()).
+ */
+export async function syncUserProfileToDb(
+  client: SupabaseClient,
+  userId: string,
+  email: string,
+  profile: UserProfile,
+  themeMode: ThemeMode
+): Promise<{ ok: boolean; error?: string }> {
+  const { error } = await client.from("users").upsert(
+    {
+      id: userId,
+      email: email.toLowerCase(),
+      full_name: profile.fullName || profile.displayName || "Emy",
+      display_name: profile.displayName || "Emy",
+      daily_hours_goal: profile.dailyHoursGoal ?? 3,
+      daily_questions_goal: profile.dailyQuestionsGoal ?? 30,
+      theme_mode: themeMode,
+      avatar_initials: profile.avatarInitials || "EM",
+      bio: profile.bio || "",
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" }
+  );
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
 
 export interface CloudUsageMetrics {
   todayCount: number;

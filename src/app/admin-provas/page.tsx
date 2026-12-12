@@ -46,9 +46,12 @@ export default function AdminProvasPage() {
   const [drafts, setDrafts] = useState<ParsedDraftQuestion[]>([]);
   const [importMsg, setImportMsg] = useState("");
 
-  // Cadastro manual de questão
+  // Cadastro manual de questão (com Disciplina -> Assunto -> Subassunto idêntico ao Banco)
   const [mSubjectId, setMSubjectId] = useState(activeSubjects[0]?.id ?? "");
+  const [mCanonicalTopicId, setMCanonicalTopicId] = useState("");
+  const [mCanonicalSubtopicId, setMCanonicalSubtopicId] = useState("");
   const [mTopic, setMTopic] = useState("");
+  const [mIsMilitary, setMIsMilitary] = useState(true);
   const [mYear, setMYear] = useState("2025");
   const [mDiff, setMDiff] = useState<QuestionDifficulty>("media");
   const [mStatement, setMStatement] = useState("");
@@ -72,6 +75,16 @@ export default function AdminProvasPage() {
   const effMSub = activeSubjects.some((s) => s.id === mSubjectId)
     ? mSubjectId
     : activeSubjects[0]?.id ?? "";
+
+  const mCanonSubId = db.subjects.find((s) => s.id === effMSub)?.canonicalSubjectId;
+  const mTopicOptions = useMemo(
+    () => db.canonicalTopics.filter((t) => t.canonicalSubjectId === mCanonSubId),
+    [db.canonicalTopics, mCanonSubId]
+  );
+  const mSubtopicOptions = useMemo(
+    () => db.canonicalSubtopics.filter((st) => st.canonicalTopicId === mCanonicalTopicId),
+    [db.canonicalSubtopics, mCanonicalTopicId]
+  );
 
   const contestExams = useMemo(
     () => db.exams.filter((e) => e.contestId === db.activeContestId),
@@ -190,14 +203,23 @@ export default function AdminProvasPage() {
       ...(mAltD.trim() ? [{ letter: "D" as const, content: mAltD.trim() }] : []),
       ...(mAltE.trim() ? [{ letter: "E" as const, content: mAltE.trim() }] : []),
     ];
+    const cTop = db.canonicalTopics.find((t) => t.id === mCanonicalTopicId);
+    const cSubtop = db.canonicalSubtopics.find((st) => st.id === mCanonicalSubtopicId);
     addQuestion({
       code: `MAN-${mYear}-${Math.floor(100 + Math.random() * 900)}`,
       contestId: db.activeContestId,
       positionId: posId,
       examBoardId,
       subjectId: effMSub,
+      canonicalSubjectId: mCanonSubId,
+      canonicalTopicId: mCanonicalTopicId || undefined,
+      canonicalSubtopicId: mCanonicalSubtopicId || undefined,
+      subtopicName: cSubtop?.name,
+      originContestName: mOrigin.trim() || activeContest.shortName,
+      originPositionName: "Cargo do concurso",
+      isMilitaryExam: mIsMilitary,
       topicId: "top-manual",
-      topicName: mTopic.trim() || "Assunto cadastrado manualmente",
+      topicName: mTopic.trim() || cTop?.name || "Assunto cadastrado manualmente",
       year: Number(mYear) || 2025,
       difficulty: mDiff,
       statement: mStatement.trim(),
@@ -496,12 +518,16 @@ export default function AdminProvasPage() {
             Cadastrar Nova Questão com Gabarito Validado
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Disciplina</label>
               <select
                 value={effMSub}
-                onChange={(e) => setMSubjectId(e.target.value)}
+                onChange={(e) => {
+                  setMSubjectId(e.target.value);
+                  setMCanonicalTopicId("");
+                  setMCanonicalSubtopicId("");
+                }}
                 className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
               >
                 {activeSubjects.map((s) => (
@@ -512,7 +538,53 @@ export default function AdminProvasPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Assunto</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Assunto da disciplina
+              </label>
+              <select
+                value={mCanonicalTopicId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setMCanonicalTopicId(id);
+                  setMCanonicalSubtopicId("");
+                  const t = db.canonicalTopics.find((x) => x.id === id);
+                  if (t) setMTopic(t.name);
+                }}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              >
+                <option value="">Selecionar assunto cadastrado...</option>
+                {mTopicOptions.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Subassunto (opcional)
+              </label>
+              <select
+                disabled={mSubtopicOptions.length === 0}
+                value={mCanonicalSubtopicId}
+                onChange={(e) => setMCanonicalSubtopicId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs disabled:opacity-50"
+              >
+                <option value="">Todo o assunto</option>
+                {mSubtopicOptions.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Nome do assunto exibido
+              </label>
               <input
                 required
                 value={mTopic}
@@ -545,6 +617,16 @@ export default function AdminProvasPage() {
               </div>
             </div>
           </div>
+
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+            <input
+              type="checkbox"
+              checked={mIsMilitary}
+              onChange={(e) => setMIsMilitary(e.target.checked)}
+              className="rounded border-slate-300"
+            />
+            Questão de Prova Militar (incluir no filtro &ldquo;Somente Provas Militares AOCP&rdquo;)
+          </label>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Origem / Fonte oficial</label>

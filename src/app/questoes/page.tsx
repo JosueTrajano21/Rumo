@@ -44,6 +44,8 @@ import { ProvenanceTag, ValidationStatusTag } from "@/components/ui/ProvenanceTa
 import {
   computeAocpAnalytics,
   getAocpQuestionsForPmpeEdital,
+  getTopicIncidenceMeta,
+  isQuestionFromMilitaryExam,
 } from "@/lib/equivalence";
 
 const PAGE_SIZE = 5;
@@ -52,14 +54,16 @@ export default function QuestoesPage() {
   const {
     db,
     activeContest,
+    activeSubjects,
     submitAnswer,
     toggleFavorite,
     toggleMarkForReview,
     addFlashcard,
   } = useApp();
 
-  // Modo de visualização (Seção 4: Concurso ativo vs Edital PMPE · Instituto AOCP multi-concursos vs Estatísticas AOCP)
+  // Modo de visualização (Seção 4: Concurso ativo vs Edital PMPE · Instituto AOCP vs Estatísticas AOCP)
   const [viewMode, setViewMode] = useState<"contest" | "aocp_edital" | "aocp_stats">("contest");
+  const [militaryOnly, setMilitaryOnly] = useState(true);
 
   // Filtros completos (RF03 + Seção 4)
   const [searchTerm, setSearchTerm] = useState("");
@@ -85,6 +89,9 @@ export default function QuestoesPage() {
     const topicId = params.get("topic");
     if (mode === "aocp") {
       setViewMode("aocp_edital");
+    } else if (mode === "aocp_military") {
+      setViewMode("aocp_edital");
+      setMilitaryOnly(true);
     } else if (mode === "aocp_stats") {
       setViewMode("aocp_stats");
     }
@@ -96,25 +103,42 @@ export default function QuestoesPage() {
     }
   }, [db.canonicalTopics]);
 
-  const aocpEditalPool = useMemo(() => getAocpQuestionsForPmpeEdital(db), [db]);
-  const aocpAnalytics = useMemo(() => computeAocpAnalytics(db), [db]);
+  const aocpEditalPool = useMemo(
+    () => getAocpQuestionsForPmpeEdital(db, { militaryOnly }),
+    [db, militaryOnly]
+  );
+  const aocpAnalytics = useMemo(
+    () => computeAocpAnalytics(db, { militaryOnly }),
+    [db, militaryOnly]
+  );
 
   const baseQuestions = useMemo(() => {
     if (viewMode === "aocp_edital") return aocpEditalPool;
     return db.questions.filter((q) => q.contestId === db.activeContestId);
   }, [viewMode, aocpEditalPool, db.questions, db.activeContestId]);
 
+  // Exibe TODAS as disciplinas do edital (consistência de nomes com estudo/calendário) + contagem de questões
   const availableSubjects = useMemo(() => {
-    const ids = new Set(baseQuestions.map((q) => q.canonicalSubjectId || q.subjectId));
-    const list: Array<{ id: string; name: string }> = [];
-    for (const id of ids) {
-      const cSub = db.canonicalSubjects.find((s) => s.id === id);
-      const sub = db.subjects.find((s) => s.id === id);
-      if (cSub) list.push({ id: cSub.id, name: cSub.name });
-      else if (sub) list.push({ id: sub.id, name: sub.name });
+    const map = new Map<string, { id: string; name: string; count: number }>();
+    for (const s of activeSubjects) {
+      const key = s.canonicalSubjectId || s.id;
+      if (!map.has(key)) {
+        map.set(key, { id: key, name: s.name, count: 0 });
+      }
     }
-    return list.sort((a, b) => a.name.localeCompare(b.name));
-  }, [baseQuestions, db.canonicalSubjects, db.subjects]);
+    for (const q of baseQuestions) {
+      const key = q.canonicalSubjectId || q.subjectId;
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        const cSub = db.canonicalSubjects.find((s) => s.id === key);
+        const sub = db.subjects.find((s) => s.id === key);
+        map.set(key, { id: key, name: cSub?.name ?? sub?.name ?? "Disciplina", count: 1 });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [activeSubjects, baseQuestions, db.canonicalSubjects, db.subjects]);
 
   const availableOriginContests = useMemo(
     () =>
@@ -136,17 +160,44 @@ export default function QuestoesPage() {
     [baseQuestions]
   );
 
+  // Exibe TODOS os assuntos da disciplina selecionada (taxonomia + questões) com contagem e taxa de incidência
   const availableTopics = useMemo(() => {
+    const countMap = new Map<string, number>();
     const filtered =
       subjectFilter === "all"
         ? baseQuestions
         : baseQuestions.filter(
             (q) => q.canonicalSubjectId === subjectFilter || q.subjectId === subjectFilter
           );
-    return Array.from(new Set(filtered.map((q) => q.topicName))).sort();
-  }, [baseQuestions, subjectFilter]);
+    for (const q of filtered) {
+      countMap.set(q.topicName, (countMap.get(q.topicName) ?? 0) + 1);
+    }
+
+    const topicEntries = new Map<string, { name: string; count: number; incidence?: string }>();
+    const canonTopics =
+      subjectFilter === "all"
+        ? db.canonicalTopics
+        : db.canonicalTopics.filter((t) => t.canonicalSubjectId === subjectFilter);
+    for (const ct of canonTopics) {
+      const meta = getTopicIncidenceMeta(db, ct.id, db.activeContestId);
+      topicEntries.set(ct.name, {
+        name: ct.name,
+        count: countMap.get(ct.name) ?? 0,
+        incidence: meta?.shortLabel,
+      });
+    }
+    for (const [tName, cnt] of countMap.entries()) {
+      if (!topicEntries.has(tName)) {
+        topicEntries.set(tName, { name: tName, count: cnt });
+      }
+    }
+    return Array.from(topicEntries.values()).sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name)
+    );
+  }, [baseQuestions, subjectFilter, db]);
 
   const availableSubtopics = useMemo(() => {
+    const subSet = new Set<string>();
     const filtered = baseQuestions.filter((q) => {
       if (
         subjectFilter !== "all" &&
@@ -158,8 +209,19 @@ export default function QuestoesPage() {
       if (topicFilter !== "all" && q.topicName !== topicFilter) return false;
       return Boolean(q.subtopicName);
     });
-    return Array.from(new Set(filtered.map((q) => q.subtopicName!))).sort();
-  }, [baseQuestions, subjectFilter, topicFilter]);
+    for (const q of filtered) {
+      if (q.subtopicName) subSet.add(q.subtopicName);
+    }
+    if (topicFilter !== "all") {
+      const cTopic = db.canonicalTopics.find((t) => t.name === topicFilter);
+      if (cTopic) {
+        db.canonicalSubtopics
+          .filter((st) => st.canonicalTopicId === cTopic.id)
+          .forEach((st) => subSet.add(st.name));
+      }
+    }
+    return Array.from(subSet).sort();
+  }, [baseQuestions, subjectFilter, topicFilter, db.canonicalTopics, db.canonicalSubtopics]);
 
   const availableYears = useMemo(
     () => Array.from(new Set(baseQuestions.map((q) => q.year))).sort((a, b) => b - a),
@@ -323,6 +385,26 @@ export default function QuestoesPage() {
           <BarChart3 className="h-4 w-4" />
           Estatísticas da Banca AOCP
         </button>
+
+        {viewMode !== "contest" && (
+          <button
+            type="button"
+            onClick={() => {
+              setMilitaryOnly((v) => !v);
+              setPage(1);
+            }}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition ml-auto cursor-pointer ${
+              militaryOnly
+                ? "bg-emerald-700 text-white shadow-xs"
+                : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4" />
+            {militaryOnly
+              ? "Somente Provas Militares AOCP (Ativo)"
+              : "Incluindo Provas Civis + Militares AOCP"}
+          </button>
+        )}
       </div>
 
       {/* Aviso de Integridade e Procedência no modo AOCP */}
@@ -660,10 +742,10 @@ export default function QuestoesPage() {
                 }}
                 className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
               >
-                <option value="all">Disciplina: Todas</option>
+                <option value="all">Disciplina: Todas ({availableSubjects.length})</option>
                 {availableSubjects.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name}
+                    {s.name} ({s.count} q)
                   </option>
                 ))}
               </select>
@@ -677,10 +759,10 @@ export default function QuestoesPage() {
                 }}
                 className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
               >
-                <option value="all">Assunto: Todos</option>
+                <option value="all">Assunto: Todos ({availableTopics.length})</option>
                 {availableTopics.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                  <option key={t.name} value={t.name}>
+                    {t.name} ({t.count} q{t.incidence ? ` · ${t.incidence}` : ""})
                   </option>
                 ))}
               </select>
@@ -793,12 +875,17 @@ export default function QuestoesPage() {
                 const cSub = db.canonicalSubjects.find((s) => s.id === question.canonicalSubjectId);
                 const subject = db.subjects.find((s) => s.id === question.subjectId);
                 const past = answeredMap.get(question.id);
+                const incMeta = getTopicIncidenceMeta(db, question.canonicalTopicId, db.activeContestId);
+                const isMil = isQuestionFromMilitaryExam(question);
                 return (
                   <QuestionCard
                     key={question.id}
                     question={question}
                     subjectName={cSub?.name ?? subject?.name ?? "Disciplina"}
                     subjectColor={cSub?.color ?? subject?.color ?? "#1D4ED8"}
+                    isMilitary={isMil}
+                    incidenceShort={incMeta?.shortLabel}
+                    incidenceLevel={incMeta?.level}
                     pastStatus={past}
                     onAnswer={(selectedLetter, hadDifficulty) =>
                       submitAnswer({ questionId: question.id, selectedLetter, hadDifficulty })
@@ -858,6 +945,9 @@ function QuestionCard({
   question,
   subjectName,
   subjectColor,
+  isMilitary,
+  incidenceShort,
+  incidenceLevel,
   pastStatus,
   onAnswer,
   onToggleFavorite,
@@ -867,6 +957,9 @@ function QuestionCard({
   question: Question;
   subjectName: string;
   subjectColor: string;
+  isMilitary: boolean;
+  incidenceShort?: string;
+  incidenceLevel?: string;
   pastStatus?: { lastCorrect: boolean; attempts: number };
   onAnswer: (
     letter: AlternativeLetter,
@@ -909,6 +1002,24 @@ function QuestionCard({
           <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
             {question.originLabel}
           </span>
+          {isMilitary && (
+            <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:text-emerald-200">
+              Prova Militar
+            </span>
+          )}
+          {incidenceShort && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                incidenceLevel === "alta"
+                  ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                  : incidenceLevel === "media"
+                  ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+                  : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200"
+              }`}
+            >
+              Incidência: {incidenceShort}
+            </span>
+          )}
           <ValidationStatusTag status={question.validationStatus} />
           <ProvenanceTag provenance={question.provenance} />
         </div>

@@ -24,6 +24,7 @@ import {
   computeGlobalAccounting,
   computeTopicHierarchyForContest,
   getContestsForCanonicalContent,
+  getTopicIncidenceMeta,
   GranularProgressStats,
 } from "@/lib/equivalence";
 import { EditalEquivalence, TopicStudyStatus } from "@/types/domain";
@@ -515,6 +516,7 @@ export default function ConteudosEquivalenciasPage() {
                       {subNode.topics.map((tNode) => {
                         const isTopicOpen = expandedTopics[tNode.topic.id] ?? true;
                         const tStatus = STATUS_META[tNode.status];
+                        const incMeta = getTopicIncidenceMeta(db, tNode.topic.id, db.activeContestId);
                         return (
                           <div key={tNode.topic.id} className="p-4 sm:p-5 space-y-3">
                             {/* Linha do Assunto */}
@@ -548,6 +550,22 @@ export default function ConteudosEquivalenciasPage() {
                                   >
                                     {tStatus.label}
                                   </span>
+                                  {incMeta && (
+                                    <span
+                                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                        incMeta.level === "alta"
+                                          ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                                          : incMeta.level === "media"
+                                          ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+                                          : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200"
+                                      }`}
+                                    >
+                                      AOCP Militar: {incMeta.shortLabel}
+                                      {incMeta.lastExamCount > 0
+                                        ? ` · Últ. prova: ${incMeta.lastExamCount}q`
+                                        : ""}
+                                    </span>
+                                  )}
                                 </div>
 
                                 {tNode.editalLabelInContest !== tNode.topic.name && (
@@ -626,10 +644,10 @@ export default function ConteudosEquivalenciasPage() {
                                   <Plus className="h-3.5 w-3.5" /> Estudar assunto
                                 </button>
                                 <Link
-                                  href={`/questoes?mode=aocp&topic=${tNode.topic.id}`}
+                                  href={`/questoes?mode=aocp_military&topic=${tNode.topic.id}`}
                                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700"
                                 >
-                                  <BookOpenCheck className="h-3.5 w-3.5" /> Questões AOCP
+                                  <BookOpenCheck className="h-3.5 w-3.5" /> Questões AOCP Militar
                                 </Link>
                               </div>
                             </div>

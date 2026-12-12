@@ -123,6 +123,7 @@ export interface Exam {
   examBoardId: string;
   originContestName?: string;
   originPositionName?: string;
+  isMilitaryExam?: boolean;
   title: string;
   year: number;
   sourceName: string;
@@ -175,6 +176,7 @@ export interface Question {
   subtopicName?: string;
   originContestName?: string;
   originPositionName?: string;
+  isMilitaryExam?: boolean;
   styleTags?: string[];
   year: number;
   difficulty: QuestionDifficulty;
@@ -252,6 +254,19 @@ export interface StudySession {
 export type CalendarActivityType = "estudo" | "questoes" | "revisao" | "simulado";
 export type CalendarActivityStatus = "planejada" | "concluida" | "nao_realizada";
 
+export interface StudiedEntryItem {
+  subjectId: string;
+  subjectName: string;
+  canonicalSubjectId?: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
+  topicName: string;
+  subtopicName?: string;
+  minutes?: number;
+  questionsSolved?: number;
+  questionsCorrect?: number;
+}
+
 export interface StudyCalendarItem {
   id: string;
   userId: string;
@@ -260,6 +275,8 @@ export interface StudyCalendarItem {
   canonicalTopicId?: string;
   canonicalSubtopicId?: string;
   topicName: string;
+  subtopicName?: string;
+  studiedEntries?: StudiedEntryItem[];
   activityType: CalendarActivityType;
   scheduledDate: string; // YYYY-MM-DD
   startTime: string; // HH:mm
@@ -367,6 +384,14 @@ export interface QuestionClassification {
   percentage: number;
   incidenceLevel: IncidenceLevel;
   examsAnalyzed: number;
+  // Radar focado: Última Prova PMPE Oficial + Outras Provas Militares da Banca AOCP
+  lastExamQuestionCount?: number;
+  militaryAocpExamsPresent?: number;
+  militaryAocpExamsTotal?: number;
+  militaryAocpQuestionCount?: number;
+  militaryAocpChanceLevel?: IncidenceLevel;
+  militaryExamsList?: string[];
+  isMilitaryAocpFocus?: boolean;
   provenance: DataProvenance;
   manuallyVerified: boolean;
   inCurrentEdital: boolean;

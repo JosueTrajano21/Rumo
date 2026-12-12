@@ -12,16 +12,21 @@ export const SEED_CANONICAL_SUBJECTS: CanonicalSubject[] = [
   { id: "csub-procpenal", slug: "direito-processual-penal", name: "Direito Processual Penal", shortName: "Proc. Penal", color: "#7C3AED", orderIndex: 4 },
   { id: "csub-penalmil", slug: "direito-penal-militar", name: "Direito Penal Militar e PPM", shortName: "Penal Militar", color: "#B45309", orderIndex: 5 },
   { id: "csub-legext", slug: "legislacao-extravagante-pmpe", name: "Legislação Extravagante e PMPE", shortName: "Leg. Extrav./PMPE", color: "#0369A1", orderIndex: 6 },
-  { id: "csub-port", slug: "lingua-portuguesa", name: "Língua Portuguesa", shortName: "Português", color: "#059669", orderIndex: 7 },
-  { id: "csub-rlm", slug: "raciocinio-logico-estatistica", name: "Raciocínio Lógico e Estatística", shortName: "RLM / Estat.", color: "#DB2777", orderIndex: 8 },
-  { id: "csub-dh", slug: "direitos-humanos", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", orderIndex: 9 },
-  { id: "csub-histpe", slug: "historia-pernambuco", name: "História de Pernambuco", shortName: "Hist. PE", color: "#EA580C", orderIndex: 10 },
-  { id: "csub-lep", slug: "lei-execucao-penal", name: "Lei de Execução Penal (LEP)", shortName: "LEP", color: "#0284C7", orderIndex: 11 },
-  { id: "csub-etica", slug: "etica-estatuto-oab", name: "Ética e Estatuto da OAB", shortName: "Ética OAB", color: "#475569", orderIndex: 12 },
+  { id: "csub-legpmpe", slug: "legislacao-institucional-pmpe", name: "Legislação Institucional PMPE", shortName: "Leg. Inst. PMPE", color: "#0E7490", orderIndex: 7 },
+  { id: "csub-port", slug: "lingua-portuguesa", name: "Língua Portuguesa", shortName: "Português", color: "#059669", orderIndex: 8 },
+  { id: "csub-rlm", slug: "raciocinio-logico-estatistica", name: "Raciocínio Lógico e Estatística", shortName: "RLM / Estat.", color: "#DB2777", orderIndex: 9 },
+  { id: "csub-dh", slug: "direitos-humanos", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", orderIndex: 10 },
+  { id: "csub-informatica", slug: "nocoes-informatica", name: "Noções de Informática", shortName: "Informática", color: "#6366F1", orderIndex: 11 },
+  { id: "csub-redacao", slug: "redacao-discursiva", name: "Redação / Discursiva", shortName: "Redação", color: "#D97706", orderIndex: 12 },
+  { id: "csub-histpe", slug: "historia-pernambuco", name: "História de Pernambuco e Atualidades", shortName: "Hist. PE", color: "#EA580C", orderIndex: 13 },
+  { id: "csub-lep", slug: "lei-execucao-penal", name: "Lei de Execução Penal (LEP)", shortName: "LEP", color: "#0284C7", orderIndex: 14 },
+  { id: "csub-etica", slug: "etica-estatuto-oab", name: "Ética e Estatuto da OAB", shortName: "Ética OAB", color: "#475569", orderIndex: 15 },
+  { id: "csub-civil", slug: "direito-civil-processo-civil", name: "Direito Civil e Processo Civil", shortName: "Dir. Civil", color: "#6D28D9", orderIndex: 16 },
+  { id: "csub-questoes-simulado", slug: "questoes-simulado", name: "Questões / Simulado", shortName: "Questões/Sim.", color: "#0891B2", orderIndex: 17 },
 ];
 
 export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
-  // Direito Constitucional
+  // ==================== DIREITO CONSTITUCIONAL ====================
   {
     id: "ctop-const-dirfund",
     canonicalSubjectId: "csub-const",
@@ -35,18 +40,42 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     canonicalSubjectId: "csub-const",
     slug: "seguranca-publica-art-144",
     name: "Defesa do Estado e Segurança Pública (Art. 144)",
-    aliases: ["Da Segurança Pública", "Órgãos policiais na Constituição", "Militares dos Estados (Art. 42)"],
+    aliases: ["Da Segurança Pública", "Órgãos policiais na Constituição", "Estado de Defesa e Sítio"],
     orderIndex: 2,
   },
+  {
+    id: "ctop-const-militares",
+    canonicalSubjectId: "csub-const",
+    slug: "administracao-publica-militares-estados",
+    name: "Administração Pública e Militares dos Estados (Arts. 37 a 42)",
+    aliases: ["Regime constitucional militar estadual", "Art. 42 e Art. 142 CF/88", "Princípios da Administração Pública"],
+    orderIndex: 3,
+  },
+  {
+    id: "ctop-const-poderes",
+    canonicalSubjectId: "csub-const",
+    slug: "organizacao-poderes-controle-constitucionalidade",
+    name: "Organização do Estado, Poder Judiciário e Controle de Constitucionalidade",
+    aliases: ["Competências legislativas", "Justiça Militar Estadual (Art. 125)", "ADI, ADC e ADPF"],
+    orderIndex: 4,
+  },
 
-  // Direito Administrativo
+  // ==================== DIREITO ADMINISTRATIVO ====================
+  {
+    id: "ctop-adm-principios-org",
+    canonicalSubjectId: "csub-adm",
+    slug: "principios-organizacao-administrativa",
+    name: "Princípios e Organização da Administração Pública",
+    aliases: ["Regime jurídico administrativo", "Administração Direta e Indireta", "Desconcentração e Descentralização"],
+    orderIndex: 1,
+  },
   {
     id: "ctop-adm-poderes",
     canonicalSubjectId: "csub-adm",
     slug: "poderes-administrativos-policia",
     name: "Poderes Administrativos e Poder de Polícia",
     aliases: ["Poder de Polícia Administrativa", "Uso e Abuso de Poder", "Poder Hierárquico e Disciplinar"],
-    orderIndex: 1,
+    orderIndex: 2,
   },
   {
     id: "ctop-adm-atos",
@@ -54,7 +83,15 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     slug: "atos-administrativos",
     name: "Atos Administrativos",
     aliases: ["Requisitos, atributos e extinção do ato administrativo", "Anulação e revogação"],
-    orderIndex: 2,
+    orderIndex: 3,
+  },
+  {
+    id: "ctop-adm-resp-improb",
+    canonicalSubjectId: "csub-adm",
+    slug: "responsabilidade-civil-estado-improbidade",
+    name: "Responsabilidade Civil do Estado e Improbidade Administrativa",
+    aliases: ["Art. 37 § 6º CF/88", "Teoria do risco administrativo", "Lei nº 8.429/92 e Lei nº 14.230/21"],
+    orderIndex: 4,
   },
   {
     id: "ctop-adm-licitacoes",
@@ -62,17 +99,25 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     slug: "nova-lei-licitacoes-14133",
     name: "Nova Lei de Licitações e Contratos (Lei nº 14.133/2021)",
     aliases: ["Licitações e Contratos Administrativos", "Contratação Direta"],
-    orderIndex: 3,
+    orderIndex: 5,
   },
 
-  // Direito Penal (destaque total para os exemplos da especificação!)
+  // ==================== DIREITO PENAL ====================
+  {
+    id: "ctop-penal-aplicacao",
+    canonicalSubjectId: "csub-penal",
+    slug: "aplicacao-lei-penal",
+    name: "Aplicação da Lei Penal no Tempo e no Espaço",
+    aliases: ["Princípio da legalidade e anterioridade", "Tempo e lugar do crime (LUTA)", "Extraterritorialidade"],
+    orderIndex: 1,
+  },
   {
     id: "ctop-penal-teoria-pena",
     canonicalSubjectId: "csub-penal",
     slug: "teoria-da-pena",
     name: "Teoria da Pena",
     aliases: ["Das Penas (CP arts. 32 a 68)", "Sanção Penal e Cominação", "Aplicação das Penas"],
-    orderIndex: 1,
+    orderIndex: 2,
   },
   {
     id: "ctop-penal-fato",
@@ -80,14 +125,6 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     slug: "teoria-do-crime-excludentes",
     name: "Teoria do Crime e Excludentes de Ilicitude",
     aliases: ["Fato típico, ilicitude e culpabilidade", "Legítima defesa e estado de necessidade"],
-    orderIndex: 2,
-  },
-  {
-    id: "ctop-penal-adm",
-    canonicalSubjectId: "csub-penal",
-    slug: "crimes-administracao-publica",
-    name: "Crimes contra a Administração Pública",
-    aliases: ["Crimes funcionais", "Peculato, concussão, corrupção e prevaricação"],
     orderIndex: 3,
   },
   {
@@ -98,15 +135,39 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     aliases: ["Autoria, coautoria e participação", "Artigos 29 a 31 do Código Penal"],
     orderIndex: 4,
   },
+  {
+    id: "ctop-penal-pessoa-patrimonio",
+    canonicalSubjectId: "csub-penal",
+    slug: "crimes-pessoa-patrimonio",
+    name: "Crimes contra a Pessoa e contra o Patrimônio",
+    aliases: ["Homicídio, lesão corporal e crimes contra a honra", "Furto, roubo, extorsão e estelionato"],
+    orderIndex: 5,
+  },
+  {
+    id: "ctop-penal-adm",
+    canonicalSubjectId: "csub-penal",
+    slug: "crimes-administracao-publica",
+    name: "Crimes contra a Administração Pública",
+    aliases: ["Crimes funcionais", "Peculato, concussão, corrupção e prevaricação"],
+    orderIndex: 6,
+  },
 
-  // Direito Processual Penal
+  // ==================== DIREITO PROCESSUAL PENAL ====================
   {
     id: "ctop-pp-inquerito",
     canonicalSubjectId: "csub-procpenal",
     slug: "inquerito-policial-cadeia-custodia",
     name: "Inquérito Policial e Provas",
-    aliases: ["Investigação preliminar", "Cadeia de custódia (Art. 158-A CPP)"],
+    aliases: ["Investigação preliminar", "Cadeia de custódia (Art. 158-A CPP)", "Busca e apreensão"],
     orderIndex: 1,
+  },
+  {
+    id: "ctop-pp-acao-comp",
+    canonicalSubjectId: "csub-procpenal",
+    slug: "acao-penal-competencia",
+    name: "Ação Penal, Competência e Sujeitos Processuais",
+    aliases: ["Ação penal pública e privada", "Competência territorial e por prerrogativa"],
+    orderIndex: 2,
   },
   {
     id: "ctop-pp-prisao",
@@ -114,10 +175,10 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     slug: "prisoes-flagrante-cautelares",
     name: "Prisões, Flagrante e Medidas Cautelares",
     aliases: ["Prisão em flagrante, preventiva e audiência de custódia", "Liberdade provisória"],
-    orderIndex: 2,
+    orderIndex: 3,
   },
 
-  // Direito Penal Militar e PPM
+  // ==================== DIREITO PENAL MILITAR E PPM ====================
   {
     id: "ctop-pmil-crime",
     canonicalSubjectId: "csub-penalmil",
@@ -131,19 +192,19 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     canonicalSubjectId: "csub-penalmil",
     slug: "ipm-flagrante-militar",
     name: "Inquérito Policial Militar (IPM) e Prisão em Flagrante",
-    aliases: ["Prazos e encarregado do IPM (CPPM)"],
+    aliases: ["Prazos e encarregado do IPM (CPPM)", "APFDM e Menagem"],
     orderIndex: 2,
   },
   {
     id: "ctop-pmil-hier",
     canonicalSubjectId: "csub-penalmil",
     slug: "crimes-autoridade-disciplina-militar",
-    name: "Crimes contra a Autoridade ou Disciplina Militar",
-    aliases: ["Motim, revolta, insubordinação e deserção"],
+    name: "Crimes contra a Autoridade, Disciplina e Serviço Militar",
+    aliases: ["Motim, revolta, insubordinação e deserção", "Abandono de posto e crimes contra a Administração Militar"],
     orderIndex: 3,
   },
 
-  // Legislação Extravagante e PMPE
+  // ==================== LEGISLAÇÃO EXTRAVAGANTE ====================
   {
     id: "ctop-leg-estatuto",
     canonicalSubjectId: "csub-legext",
@@ -160,45 +221,155 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     aliases: ["Abuso de autoridade e finalidade específica"],
     orderIndex: 2,
   },
+  {
+    id: "ctop-leg-drogas-tortura",
+    canonicalSubjectId: "csub-legext",
+    slug: "lei-drogas-tortura-hediondos",
+    name: "Lei de Drogas (11.343/06), Tortura (9.455/97) e Hediondos (8.072/90)",
+    aliases: ["Tráfico de drogas e privilegiado", "Crime de tortura", "Crimes hediondos e equiparados"],
+    orderIndex: 3,
+  },
+  {
+    id: "ctop-leg-desarm-maria",
+    canonicalSubjectId: "csub-legext",
+    slug: "desarmamento-maria-penha-orcrim",
+    name: "Estatuto do Desarmamento, Maria da Penha e Organizações Criminosas",
+    aliases: ["Lei nº 10.826/03", "Lei nº 11.340/06", "Lei nº 12.850/13"],
+    orderIndex: 4,
+  },
 
-  // Língua Portuguesa
+  // ==================== LEGISLAÇÃO INSTITUCIONAL PMPE (NOVA MATÉRIA) ====================
+  {
+    id: "ctop-legpmpe-cdme",
+    canonicalSubjectId: "csub-legpmpe",
+    slug: "codigo-disciplinar-militares-pe-11817",
+    name: "Código Disciplinar dos Militares de PE (Lei nº 11.817/00)",
+    aliases: ["Transgressões disciplinares PMPE", "Conselho de Justificação e Disciplina", "Punições disciplinares"],
+    orderIndex: 1,
+  },
+  {
+    id: "ctop-legpmpe-lob-promocoes",
+    canonicalSubjectId: "csub-legpmpe",
+    slug: "lob-pmpe-promocoes-oficiais",
+    name: "Organização Básica (LOB) e Promoções na PMPE",
+    aliases: ["Lei de Organização Básica PMPE", "Critérios de promoção de Oficiais PMPE"],
+    orderIndex: 2,
+  },
+
+  // ==================== LÍNGUA PORTUGUESA ====================
+  {
+    id: "ctop-port-interp",
+    canonicalSubjectId: "csub-port",
+    slug: "interpretacao-compreensao-coesao",
+    name: "Interpretação, Compreensão Textual e Coesão",
+    aliases: ["Tipologia e gêneros textuais", "Reescrita de frases", "Semântica e inferência"],
+    orderIndex: 1,
+  },
+  {
+    id: "ctop-port-morfologia",
+    canonicalSubjectId: "csub-port",
+    slug: "morfologia-verbos-conectivos",
+    name: "Morfologia, Verbos, Pronomes e Conectivos",
+    aliases: ["Conjunções coordenativas e subordinativas", "Colocação pronominal", "Vozes verbais"],
+    orderIndex: 2,
+  },
+  {
+    id: "ctop-port-sintaxe",
+    canonicalSubjectId: "csub-port",
+    slug: "sintaxe-pontuacao",
+    name: "Sintaxe do Período e Pontuação",
+    aliases: ["Análise sintática", "Emprego da vírgula e sinais de pontuação", "Orações subordinadas"],
+    orderIndex: 3,
+  },
   {
     id: "ctop-port-crase",
     canonicalSubjectId: "csub-port",
     slug: "regencia-crase-concordancia",
     name: "Regência, Crase e Concordância",
     aliases: ["Emprego do sinal indicativo de crase", "Concordância verbal e nominal"],
-    orderIndex: 1,
+    orderIndex: 4,
   },
 
-  // Raciocínio Lógico e Estatística
+  // ==================== RACIOCÍNIO LÓGICO E ESTATÍSTICA ====================
   {
     id: "ctop-rlm-prop",
     canonicalSubjectId: "csub-rlm",
     slug: "logica-proposicional-equivalencias",
     name: "Lógica Proposicional, Equivalências e Negações",
-    aliases: ["Estruturas lógicas e tabela-verdade", "Equivalências da condicional"],
+    aliases: ["Estruturas lógicas e tabela-verdade", "Equivalências da condicional", "Diagramas lógicos"],
     orderIndex: 1,
   },
+  {
+    id: "ctop-rlm-comb-estat",
+    canonicalSubjectId: "csub-rlm",
+    slug: "analise-combinatoria-probabilidade-estatistica",
+    name: "Análise Combinatória, Probabilidade e Estatística Descritiva",
+    aliases: ["Arranjo, permutação e combinação", "Probabilidade condicional", "Média, mediana, moda e desvio padrão"],
+    orderIndex: 2,
+  },
 
-  // Direitos Humanos
+  // ==================== DIREITOS HUMANOS ====================
+  {
+    id: "ctop-dh-teoria-dudh",
+    canonicalSubjectId: "csub-dh",
+    slug: "teoria-geral-dudh",
+    name: "Teoria Geral dos Direitos Humanos e DUDH (1948)",
+    aliases: ["Gerações/dimensões dos Direitos Humanos", "Declaração Universal de 1948"],
+    orderIndex: 1,
+  },
   {
     id: "ctop-dh-conv",
     canonicalSubjectId: "csub-dh",
     slug: "sistema-interamericano-uso-forca",
     name: "Sistema Interamericano e Regras de Uso da Força",
-    aliases: ["Pacto de San José da Costa Rica", "Uso progressivo da força pela polícia"],
+    aliases: ["Pacto de San José da Costa Rica", "Uso progressivo da força pela polícia", "Lei nº 13.060/14"],
+    orderIndex: 2,
+  },
+
+  // ==================== NOÇÕES DE INFORMÁTICA (NOVA MATÉRIA) ====================
+  {
+    id: "ctop-info-seguranca",
+    canonicalSubjectId: "csub-informatica",
+    slug: "seguranca-informacao-redes",
+    name: "Segurança da Informação, Redes e Internet",
+    aliases: ["Malwares, ransomware, phishing", "Criptografia, firewall e protocolos HTTP/HTTPS"],
+    orderIndex: 1,
+  },
+  {
+    id: "ctop-info-sistemas-office",
+    canonicalSubjectId: "csub-informatica",
+    slug: "sistemas-operacionais-office",
+    name: "Sistemas Operacionais, Office e Planilhas",
+    aliases: ["Windows e Linux", "Word, Writer, Excel e Calc (fórmulas)"],
+    orderIndex: 2,
+  },
+
+  // ==================== REDAÇÃO / DISCURSIVA (NOVA MATÉRIA) ====================
+  {
+    id: "ctop-redacao-dissertacao",
+    canonicalSubjectId: "csub-redacao",
+    slug: "dissertacao-argumentativa-seguranca",
+    name: "Dissertação Argumentativa e Estudo de Caso Policial",
+    aliases: ["Redação estilo Instituto AOCP", "Temas de segurança pública", "Estudo de caso jurídico"],
     orderIndex: 1,
   },
 
-  // Específicos de módulos complementares
+  // ==================== MÓDULOS COMPLEMENTARES ====================
   {
     id: "ctop-sd-hist",
     canonicalSubjectId: "csub-histpe",
     slug: "revolucao-pernambucana-1817",
     name: "Revolução Pernambucana de 1817 e Confederação do Equador",
-    aliases: ["Movimentos emancipacionistas de Pernambuco"],
+    aliases: ["Movimentos emancipacionistas de Pernambuco", "Insurreição Praieira"],
     orderIndex: 1,
+  },
+  {
+    id: "ctop-histpe-colonial",
+    canonicalSubjectId: "csub-histpe",
+    slug: "pernambuco-colonial-atualidades",
+    name: "Pernambuco Colonial, Invasões Holandesas e Atualidades de Segurança",
+    aliases: ["Guerra dos Mascates", "Insurreição Pernambucana", "Segurança pública em PE"],
+    orderIndex: 2,
   },
   {
     id: "ctop-pppe-lep",
@@ -216,10 +387,44 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     aliases: ["Estatuto da OAB (Lei nº 8.906/94)"],
     orderIndex: 1,
   },
+  {
+    id: "ctop-civil-obrigacoes",
+    canonicalSubjectId: "csub-civil",
+    slug: "parte-geral-obrigacoes-processo-civil",
+    name: "Parte Geral, Obrigações e Procedimento Comum (CPC)",
+    aliases: ["Negócio jurídico, prescrição e decadência", "Tutelas provisórias e recursos"],
+    orderIndex: 1,
+  },
+
+  // ==================== QUESTÕES / SIMULADO (MATÉRIA GENÉRICA SOLICITADA!) ====================
+  {
+    id: "ctop-simulado-completo",
+    canonicalSubjectId: "csub-questoes-simulado",
+    slug: "simulado-completo-pmpe-qopm",
+    name: "Simulado Completo PMPE Oficial (QOPM)",
+    aliases: ["Simulado geral cronometrado", "Prova completa estilo AOCP"],
+    orderIndex: 1,
+  },
+  {
+    id: "ctop-simulado-bateria-aocp",
+    canonicalSubjectId: "csub-questoes-simulado",
+    slug: "bateria-questoes-aocp-militares",
+    name: "Bateria de Questões — Provas Militares Instituto AOCP",
+    aliases: ["Treino misto AOCP militar", "Questões por incidência alta"],
+    orderIndex: 2,
+  },
+  {
+    id: "ctop-simulado-caderno-erros",
+    canonicalSubjectId: "csub-questoes-simulado",
+    slug: "bateria-revisao-caderno-erros",
+    name: "Revisão Geral por Questões e Caderno de Erros",
+    aliases: ["Correção de erros recorrentes", "Bateria mista de revisão"],
+    orderIndex: 3,
+  },
 ];
 
 export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
-  // Direito Penal -> Teoria da Pena (EXATAMENTE conforme Seções 2 e 3!)
+  // ==================== DIREITO PENAL -> TEORIA DA PENA (EXEMPLOS 1 e 2) ====================
   {
     id: "csubtop-penal-especies",
     canonicalTopicId: "ctop-penal-teoria-pena",
@@ -245,40 +450,48 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 3,
   },
 
+  // Direito Penal -> Aplicação da Lei Penal
+  {
+    id: "csubtop-penal-principios",
+    canonicalTopicId: "ctop-penal-aplicacao",
+    slug: "legalidade-anterioridade-lei-tempo",
+    name: "Legalidade, anterioridade e lei penal no tempo",
+    aliases: ["Arts. 1º a 3º do CP", "Novatio legis in mellius e lei temporária"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-penal-luta",
+    canonicalTopicId: "ctop-penal-aplicacao",
+    slug: "tempo-lugar-crime-territorialidade",
+    name: "Tempo e lugar do crime (LUTA) e territorialidade",
+    aliases: ["Teoria da atividade e ubiquidade", "Arts. 4º a 7º do CP"],
+    orderIndex: 2,
+  },
+
   // Direito Penal -> Teoria do Crime
+  {
+    id: "csubtop-penal-fatotipico",
+    canonicalTopicId: "ctop-penal-fato",
+    slug: "fato-tipico-dolo-culpa-tentativa",
+    name: "Fato típico, dolo, culpa, iter criminis e tentativa",
+    aliases: ["Arts. 13 a 18 do CP", "Desistência voluntária e arrependimento eficaz"],
+    orderIndex: 1,
+  },
   {
     id: "csubtop-penal-legitima",
     canonicalTopicId: "ctop-penal-fato",
     slug: "legitima-defesa-excludentes",
     name: "Legítima defesa e estrito cumprimento do dever legal",
     aliases: ["Excludentes de ilicitude (Art. 23 e 25 CP)", "Pacote Anticrime na legítima defesa"],
-    orderIndex: 1,
+    orderIndex: 2,
   },
   {
     id: "csubtop-penal-culpabilidade",
     canonicalTopicId: "ctop-penal-fato",
     slug: "culpabilidade-imputabilidade",
-    name: "Culpabilidade, imputabilidade e erro de proibição",
-    aliases: ["Dirimentes da culpabilidade"],
-    orderIndex: 2,
-  },
-
-  // Direito Penal -> Crimes contra a Adm Pública
-  {
-    id: "csubtop-penal-concussao",
-    canonicalTopicId: "ctop-penal-adm",
-    slug: "peculato-concussao-corrupcao",
-    name: "Peculato, concussão e corrupção passiva",
-    aliases: ["Arts. 312, 316 e 317 do Código Penal"],
-    orderIndex: 1,
-  },
-  {
-    id: "csubtop-penal-prevaricacao",
-    canonicalTopicId: "ctop-penal-adm",
-    slug: "prevaricacao-advocacia-adm",
-    name: "Prevaricação e desobediência",
-    aliases: ["Art. 319 e 330 do Código Penal"],
-    orderIndex: 2,
+    name: "Culpabilidade, imputabilidade e erro de tipo/proibição",
+    aliases: ["Dirimentes da culpabilidade", "Arts. 20, 21 e 26 a 28 do CP"],
+    orderIndex: 3,
   },
 
   // Direito Penal -> Concurso de Pessoas
@@ -299,7 +512,43 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 2,
   },
 
-  // Direito Constitucional
+  // Direito Penal -> Crimes contra a Pessoa e Patrimônio
+  {
+    id: "csubtop-penal-homicidio",
+    canonicalTopicId: "ctop-penal-pessoa-patrimonio",
+    slug: "homicidio-lesao-honra",
+    name: "Homicídio qualificado, lesão corporal e crimes contra a honra",
+    aliases: ["Art. 121, 129 e 138–140 CP", "Feminicídio"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-penal-roubo-furto",
+    canonicalTopicId: "ctop-penal-pessoa-patrimonio",
+    slug: "furto-roubo-extorsao-estelionato",
+    name: "Furto, roubo, extorsão e estelionato",
+    aliases: ["Arts. 155, 157, 158 e 171 CP", "Súmula 582 STJ"],
+    orderIndex: 2,
+  },
+
+  // Direito Penal -> Crimes contra a Adm Pública
+  {
+    id: "csubtop-penal-concussao",
+    canonicalTopicId: "ctop-penal-adm",
+    slug: "peculato-concussao-corrupcao",
+    name: "Peculato, concussão e corrupção passiva",
+    aliases: ["Arts. 312, 316 e 317 do Código Penal"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-penal-prevaricacao",
+    canonicalTopicId: "ctop-penal-adm",
+    slug: "prevaricacao-advocacia-adm",
+    name: "Prevaricação, resistência, desacato e desobediência",
+    aliases: ["Arts. 319, 329, 330 e 331 do Código Penal"],
+    orderIndex: 2,
+  },
+
+  // ==================== DIREITO CONSTITUCIONAL ====================
   {
     id: "csubtop-const-domicilio",
     canonicalTopicId: "ctop-const-dirfund",
@@ -317,6 +566,22 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 2,
   },
   {
+    id: "csubtop-const-sigilos",
+    canonicalTopicId: "ctop-const-dirfund",
+    slug: "sigilos-devido-processo-penas",
+    name: "Sigilos, devido processo legal, júri e penas (Art. 5º)",
+    aliases: ["Interceptação telefônica, ampla defesa e contraditório"],
+    orderIndex: 3,
+  },
+  {
+    id: "csubtop-const-nacion-polit",
+    canonicalTopicId: "ctop-const-dirfund",
+    slug: "nacionalidade-direitos-politicos",
+    name: "Nacionalidade (Art. 12) e Direitos Políticos (Arts. 14–16)",
+    aliases: ["Brasileiro nato/naturalizado", "Elegibilidade do militar"],
+    orderIndex: 4,
+  },
+  {
     id: "csubtop-const-pm",
     canonicalTopicId: "ctop-const-segpub",
     slug: "atribuicoes-policias-militares",
@@ -324,8 +589,72 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     aliases: ["Art. 144, §§ 5º e 6º CF/88"],
     orderIndex: 1,
   },
+  {
+    id: "csubtop-const-orgaos-144",
+    canonicalTopicId: "ctop-const-segpub",
+    slug: "competencia-pf-prf-pc-cbm-penal",
+    name: "Competência da PF, PRF, PC, CBM, Polícia Penal e Guardas",
+    aliases: ["Art. 144 incisos I a VI e § 8º CF/88"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-const-defesa-sitio",
+    canonicalTopicId: "ctop-const-segpub",
+    slug: "estado-defesa-estado-sitio",
+    name: "Estado de Defesa e Estado de Sítio (Arts. 136–139)",
+    aliases: ["Sistema constitucional de crises"],
+    orderIndex: 3,
+  },
+  {
+    id: "csubtop-const-art42",
+    canonicalTopicId: "ctop-const-militares",
+    slug: "regime-militares-estaduais-art42",
+    name: "Militares dos Estados, patentes, vedações e acumulação (Art. 42)",
+    aliases: ["Art. 42 e Art. 142 § 3º CF/88", "Greve e sindicalização vedadas"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-const-art37",
+    canonicalTopicId: "ctop-const-militares",
+    slug: "administracao-publica-art37-limpe",
+    name: "Disposições Gerais da Administração Pública (Art. 37 CF/88)",
+    aliases: ["Princípios LIMPE, concursos e teto constitucional"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-const-jme-125",
+    canonicalTopicId: "ctop-const-poderes",
+    slug: "justica-militar-estadual-art125",
+    name: "Justiça Militar Estadual (Art. 125, §§ 3º a 5º) e Competências",
+    aliases: ["Juiz de Direito do Juízo Militar e Conselhos de Justiça"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-const-controle",
+    canonicalTopicId: "ctop-const-poderes",
+    slug: "controle-constitucionalidade",
+    name: "Controle Difuso e Concentrado de Constitucionalidade",
+    aliases: ["ADI, ADC, ADPF e Súmula Vinculante"],
+    orderIndex: 2,
+  },
 
-  // Direito Administrativo
+  // ==================== DIREITO ADMINISTRATIVO ====================
+  {
+    id: "csubtop-adm-principios",
+    canonicalTopicId: "ctop-adm-principios-org",
+    slug: "principios-expressos-implicitos",
+    name: "Princípios expressos (LIMPE) e implícitos (Supremacia/Indisponibilidade)",
+    aliases: ["Autotutela, razoabilidade, proporcionalidade e segurança jurídica"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-adm-indireta",
+    canonicalTopicId: "ctop-adm-principios-org",
+    slug: "administracao-direta-indireta",
+    name: "Administração Direta, Indireta, Desconcentração e Descentralização",
+    aliases: ["Autarquias, fundações públicas, empresas públicas e SEM"],
+    orderIndex: 2,
+  },
   {
     id: "csubtop-adm-policia",
     canonicalTopicId: "ctop-adm-poderes",
@@ -335,12 +664,44 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 1,
   },
   {
+    id: "csubtop-adm-hierarquico-disc",
+    canonicalTopicId: "ctop-adm-poderes",
+    slug: "poder-hierarquico-disciplinar-abuso",
+    name: "Poder hierárquico, disciplinar, regulamentar e abuso de poder",
+    aliases: ["Excesso de poder vs. desvio de finalidade"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-adm-elementos",
+    canonicalTopicId: "ctop-adm-atos",
+    slug: "elementos-atributos-atos",
+    name: "Requisitos (COFIFOMOBA) e atributos (PATI) do ato administrativo",
+    aliases: ["Presunção de legitimidade, imperatividade, autoexecutoriedade e tipicidade"],
+    orderIndex: 1,
+  },
+  {
     id: "csubtop-adm-extincao",
     canonicalTopicId: "ctop-adm-atos",
     slug: "anulacao-revogacao-autotutela",
-    name: "Anulação, revogação e Súmula 473 STF",
+    name: "Anulação, revogação, convalidação e Súmula 473 STF",
     aliases: ["Extinção dos atos administrativos"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-adm-risco",
+    canonicalTopicId: "ctop-adm-resp-improb",
+    slug: "teoria-risco-administrativo-excludentes",
+    name: "Responsabilidade objetiva (risco administrativo), omissão e ação regressiva",
+    aliases: ["Art. 37 § 6º CF/88", "Culpa exclusiva da vítima e força maior"],
     orderIndex: 1,
+  },
+  {
+    id: "csubtop-adm-improbidade",
+    canonicalTopicId: "ctop-adm-resp-improb",
+    slug: "improbidade-administrativa-14230",
+    name: "Improbidade Administrativa (Lei 8.429/92 atualizada pela Lei 14.230/21)",
+    aliases: ["Exigência de dolo, prescrição e sanções"],
+    orderIndex: 2,
   },
   {
     id: "csubtop-adm-dispensa",
@@ -350,8 +711,16 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     aliases: ["Diálogo competitivo, dispensa e inexigibilidade"],
     orderIndex: 1,
   },
+  {
+    id: "csubtop-adm-contratos",
+    canonicalTopicId: "ctop-adm-licitacoes",
+    slug: "contratos-clausulas-exorbitantes-14133",
+    name: "Contratos administrativos, cláusulas exorbitantes e sanções",
+    aliases: ["Alteração unilateral, rescisão e penalidades"],
+    orderIndex: 2,
+  },
 
-  // Processo Penal
+  // ==================== PROCESSO PENAL ====================
   {
     id: "csubtop-pp-custodia",
     canonicalTopicId: "ctop-pp-inquerito",
@@ -361,15 +730,47 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 1,
   },
   {
+    id: "csubtop-pp-provas-busca",
+    canonicalTopicId: "ctop-pp-inquerito",
+    slug: "provas-ilicitas-busca-apreensao",
+    name: "Provas ilícitas, busca domiciliar/pessoal e reconhecimento",
+    aliases: ["Art. 157, 226 e 240–245 do CPP", "Fundada suspeita STJ"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-pp-acaopenal",
+    canonicalTopicId: "ctop-pp-acao-comp",
+    slug: "especies-acao-penal-principios",
+    name: "Ação Penal pública (incondicionada/condicionada) e privada",
+    aliases: ["Obrigatoriedade, indisponibilidade, decadência e renúncia"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-pp-competencia",
+    canonicalTopicId: "ctop-pp-acao-comp",
+    slug: "competencia-penal-conexao",
+    name: "Competência penal, conexão, continência e prevenção",
+    aliases: ["Arts. 69 a 82 do CPP"],
+    orderIndex: 2,
+  },
+  {
     id: "csubtop-pp-flagrante",
     canonicalTopicId: "ctop-pp-prisao",
     slug: "flagrante-preventiva-audiencia-custodia",
     name: "Flagrante, preventiva e audiência de custódia",
-    aliases: ["Arts. 306, 310 e 311 do CPP", "Súmula 145 STF"],
+    aliases: ["Arts. 302, 306, 310 e 311 do CPP", "Súmula 145 STF"],
     orderIndex: 1,
   },
+  {
+    id: "csubtop-pp-temporaria-cautelar",
+    canonicalTopicId: "ctop-pp-prisao",
+    slug: "prisao-temporaria-medidas-319",
+    name: "Prisão temporária (Lei 7.960/89) e cautelares diversas (Art. 319 CPP)",
+    aliases: ["Prazos 5+5 e 30+30 dias", "Fiança e liberdade provisória"],
+    orderIndex: 2,
+  },
 
-  // Penal Militar
+  // ==================== PENAL MILITAR E PPM ====================
   {
     id: "csubtop-pmil-jme",
     canonicalTopicId: "ctop-pmil-crime",
@@ -379,23 +780,47 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 1,
   },
   {
+    id: "csubtop-pmil-proprio",
+    canonicalTopicId: "ctop-pmil-crime",
+    slug: "crimes-propriamente-impropriamente-militares",
+    name: "Crimes propriamente e impropriamente militares e dolosos contra a vida",
+    aliases: ["Tribunal do Júri vs. Justiça Militar", "Art. 9º §§ 1º e 2º CPM"],
+    orderIndex: 2,
+  },
+  {
     id: "csubtop-pmil-prazos",
     canonicalTopicId: "ctop-pmil-ipm",
     slug: "prazos-encarregado-ipm",
-    name: "Prazos de conclusão e condução do IPM",
+    name: "Prazos de conclusão, encarregado e escrivão do IPM",
     aliases: ["Art. 20 do CPPM (20 preso / 40+20 solto)"],
     orderIndex: 1,
+  },
+  {
+    id: "csubtop-pmil-apfdm",
+    canonicalTopicId: "ctop-pmil-ipm",
+    slug: "apfdm-menagem-prisao-militar",
+    name: "Auto de Prisão em Flagrante Militar (APFDM), prisão provisória e menagem",
+    aliases: ["Arts. 243 a 270 do CPPM"],
+    orderIndex: 2,
   },
   {
     id: "csubtop-pmil-motim",
     canonicalTopicId: "ctop-pmil-hier",
     slug: "motim-revolta-desercao",
-    name: "Motim, revolta e deserção",
-    aliases: ["Arts. 149 e 187 do CPM"],
+    name: "Motim, revolta, insubordinação e deserção",
+    aliases: ["Arts. 149, 163 e 187 do CPM"],
     orderIndex: 1,
   },
+  {
+    id: "csubtop-pmil-servico-adm",
+    canonicalTopicId: "ctop-pmil-hier",
+    slug: "abandono-posto-embriaguez-adm-militar",
+    name: "Abandono de posto, embriaguez em serviço e crimes contra a Adm. Militar",
+    aliases: ["Arts. 195, 202 e 303–319 do CPM"],
+    orderIndex: 2,
+  },
 
-  // Legislação Extravagante e PMPE
+  // ==================== LEGISLAÇÃO EXTRAVAGANTE ====================
   {
     id: "csubtop-leg-hierarquia",
     canonicalTopicId: "ctop-leg-estatuto",
@@ -405,6 +830,14 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 1,
   },
   {
+    id: "csubtop-leg-reserva",
+    canonicalTopicId: "ctop-leg-estatuto",
+    slug: "deveres-prerrogativas-reserva-reforma",
+    name: "Deveres, prerrogativas, reserva remunerada, reforma e exclusão",
+    aliases: ["Lei Estadual nº 6.783/74 — Parte final"],
+    orderIndex: 2,
+  },
+  {
     id: "csubtop-leg-dolo-efeitos",
     canonicalTopicId: "ctop-leg-abuso",
     slug: "dolo-especifico-efeitos-condenacao",
@@ -412,8 +845,130 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     aliases: ["Arts. 1º, 3º e 4º da Lei nº 13.869/19"],
     orderIndex: 1,
   },
+  {
+    id: "csubtop-leg-abuso-crimes",
+    canonicalTopicId: "ctop-leg-abuso",
+    slug: "crimes-operacionais-abuso-autoridade",
+    name: "Crimes operacionais em espécie (Arts. 13, 15, 16, 22 e 25)",
+    aliases: ["Exposição do preso, invasão de domicílio e interrogatório noturno"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-leg-drogas",
+    canonicalTopicId: "ctop-leg-drogas-tortura",
+    slug: "lei-drogas-trafico-porte-privilegio",
+    name: "Lei de Drogas (11.343/06): porte, tráfico, associação e tráfico privilegiado",
+    aliases: ["Arts. 28, 33, § 4º e 35 da Lei 11.343/06"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-leg-tortura-hediondos",
+    canonicalTopicId: "ctop-leg-drogas-tortura",
+    slug: "lei-tortura-crimes-hediondos",
+    name: "Lei de Tortura (9.455/97) e Crimes Hediondos (8.072/90)",
+    aliases: ["Espécies de tortura, omissão do garantidor e rol taxativo hediondo"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-leg-desarmamento",
+    canonicalTopicId: "ctop-leg-desarm-maria",
+    slug: "estatuto-desarmamento-10826",
+    name: "Estatuto do Desarmamento (posse, porte, disparo e comércio ilegal)",
+    aliases: ["Arts. 12 a 18 da Lei nº 10.826/03"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-leg-mariapenha",
+    canonicalTopicId: "ctop-leg-desarm-maria",
+    slug: "lei-maria-penha-medidas-protetivas",
+    name: "Lei Maria da Penha (11.340/06) e Medidas Protetivas de Urgência",
+    aliases: ["Art. 12-C, descumprimento (art. 24-A) e Súmula 589 STJ"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-leg-orcrim",
+    canonicalTopicId: "ctop-leg-desarm-maria",
+    slug: "organizacoes-criminosas-12850",
+    name: "Organizações Criminosas (Lei 12.850/13): colaboração e ação controlada",
+    aliases: ["Infiltração de agentes e interceptação telefônica (Lei 9.296/96)"],
+    orderIndex: 3,
+  },
 
-  // Português / RLM / Direitos Humanos
+  // ==================== LEGISLAÇÃO INSTITUCIONAL PMPE ====================
+  {
+    id: "csubtop-legpmpe-transgressoes",
+    canonicalTopicId: "ctop-legpmpe-cdme",
+    slug: "transgressoes-disciplinares-classificacao",
+    name: "Transgressões disciplinares (Leve, Média, Grave) e circunstâncias",
+    aliases: ["Lei Estadual nº 11.817/00 — CDME/PE"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-legpmpe-sancoes-conselhos",
+    canonicalTopicId: "ctop-legpmpe-cdme",
+    slug: "sancoes-conselhos-justificacao-disciplina",
+    name: "Sanções disciplinares, comportamento, Conselho de Justificação e Disciplina",
+    aliases: ["Advertência, repreensão, detenção, prisão administrativa e licenciamento"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-legpmpe-lob",
+    canonicalTopicId: "ctop-legpmpe-lob-promocoes",
+    slug: "estrutura-lob-promocoes-oficiais",
+    name: "Estrutura Organizacional (LOB) e Critérios de Promoção de Oficiais",
+    aliases: ["Antiguidade, merecimento, bravura e post mortem"],
+    orderIndex: 1,
+  },
+
+  // ==================== LÍNGUA PORTUGUESA ====================
+  {
+    id: "csubtop-port-compreensao",
+    canonicalTopicId: "ctop-port-interp",
+    slug: "compreensao-interpretacao-inferencia",
+    name: "Compreensão vs. interpretação, inferência e tipologia textual",
+    aliases: ["Ideia central, pressupostos e subentendidos"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-port-coesao",
+    canonicalTopicId: "ctop-port-interp",
+    slug: "coesao-coerencia-reescrita",
+    name: "Coesão referencial/sequencial e reescrita de períodos",
+    aliases: ["Substituição sem alteração de sentido"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-port-conectivos",
+    canonicalTopicId: "ctop-port-morfologia",
+    slug: "classes-palavras-conjuncoes",
+    name: "Classes de palavras e valor semântico das conjunções",
+    aliases: ["Adversativas, concessivas, causais, consecutivas e finais"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-port-pronomes-verbos",
+    canonicalTopicId: "ctop-port-morfologia",
+    slug: "colocacao-pronominal-tempos-verbais",
+    name: "Colocação pronominal (próclise/ênclise) e tempos/vozes verbais",
+    aliases: ["Voz passiva analítica e sintética"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-port-analise-sint",
+    canonicalTopicId: "ctop-port-sintaxe",
+    slug: "termos-oracao-oracoes-subordinadas",
+    name: "Termos da oração e classificação das orações subordinadas",
+    aliases: ["Sujeito, objeto direto/indireto, complemento nominal e adjunto adnominal"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-port-virgula",
+    canonicalTopicId: "ctop-port-sintaxe",
+    slug: "uso-virgula-pontuacao",
+    name: "Uso obrigatório e proibido da vírgula e demais sinais de pontuação",
+    aliases: ["Aposto, adjunto adverbial deslocado e oração adjetiva explicativa"],
+    orderIndex: 2,
+  },
   {
     id: "csubtop-port-crase-casos",
     canonicalTopicId: "ctop-port-crase",
@@ -423,19 +978,147 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 1,
   },
   {
+    id: "csubtop-port-concordancia",
+    canonicalTopicId: "ctop-port-crase",
+    slug: "regencia-concordancia-verbal-nominal",
+    name: "Regência verbal/nominal e concordância verbal/nominal",
+    aliases: ["Verbos assistir, visar, preferir, haver e fazer impessoais"],
+    orderIndex: 2,
+  },
+
+  // ==================== RLM E ESTATÍSTICA ====================
+  {
+    id: "csubtop-rlm-tabela",
+    canonicalTopicId: "ctop-rlm-prop",
+    slug: "proposicoes-conectivos-tabela-verdade",
+    name: "Proposições, conectivos, tabela-verdade e tautologia",
+    aliases: ["Valores lógicos e contradição"],
+    orderIndex: 1,
+  },
+  {
     id: "csubtop-rlm-condicional",
     canonicalTopicId: "ctop-rlm-prop",
     slug: "negacao-equivalencia-condicional",
-    name: "Negação e equivalências da condicional (P → Q)",
+    name: "Negação e equivalências da condicional (P → Q) e Leis de De Morgan",
     aliases: ["Regra MANÉ e Contrapositiva"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-rlm-argumentacao",
+    canonicalTopicId: "ctop-rlm-prop",
+    slug: "diagramas-logicos-argumentacao",
+    name: "Diagramas lógicos (Todo/Algum/Nenhum) e lógica de argumentação",
+    aliases: ["Quantificadores lógicos e validade de argumentos"],
+    orderIndex: 3,
+  },
+  {
+    id: "csubtop-rlm-combinatoria",
+    canonicalTopicId: "ctop-rlm-comb-estat",
+    slug: "principio-contagem-arranjo-combinacao",
+    name: "Princípio fundamental da contagem, arranjo, permutação e combinação",
+    aliases: ["Problemas de contagem estilo AOCP"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-rlm-prob-estat",
+    canonicalTopicId: "ctop-rlm-comb-estat",
+    slug: "probabilidade-estatistica-descritiva",
+    name: "Probabilidade e Estatística Descritiva (média, mediana, moda e desvio)",
+    aliases: ["Probabilidade condicional e interpretação de tabelas"],
+    orderIndex: 2,
+  },
+
+  // ==================== DIREITOS HUMANOS ====================
+  {
+    id: "csubtop-dh-geracoes",
+    canonicalTopicId: "ctop-dh-teoria-dudh",
+    slug: "geracoes-caracteristicas-dudh",
+    name: "Gerações/dimensões, características e Declaração Universal (DUDH 1948)",
+    aliases: ["Universalidade, indivisibilidade e inalienabilidade"],
     orderIndex: 1,
   },
   {
     id: "csubtop-dh-sanjose",
     canonicalTopicId: "ctop-dh-conv",
     slug: "pacto-san-jose-supralegalidade",
-    name: "Pacto de San José, supralegalidade e uso da força",
-    aliases: ["Súmula Vinculante 25 e Princípios da ONU"],
+    name: "Pacto de San José, supralegalidade e uso da força (Lei 13.060/14)",
+    aliases: ["Súmula Vinculante 25, Código de Conduta da ONU e Princípios Básicos"],
+    orderIndex: 1,
+  },
+
+  // ==================== INFORMÁTICA & REDAÇÃO ====================
+  {
+    id: "csubtop-info-malwares",
+    canonicalTopicId: "ctop-info-seguranca",
+    slug: "malwares-phishing-criptografia",
+    name: "Malwares (ransomware, trojan, spyware), phishing, backup e certificação digital",
+    aliases: ["Segurança da informação e assinatura digital ICP-Brasil"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-info-redes",
+    canonicalTopicId: "ctop-info-seguranca",
+    slug: "redes-protocolos-nuvem-navegadores",
+    name: "Protocolos (HTTP/HTTPS, DNS, SMTP), redes, nuvem e navegadores",
+    aliases: ["Intranet, extranet e cookies"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-info-excel-word",
+    canonicalTopicId: "ctop-info-sistemas-office",
+    slug: "windows-linux-word-excel",
+    name: "Windows/Linux, editores de texto e fórmulas do Excel/Calc",
+    aliases: ["PROCV, SE, SOMA, atalhos e extensões"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-redacao-estrutura",
+    canonicalTopicId: "ctop-redacao-dissertacao",
+    slug: "estrutura-dissertativa-seguranca",
+    name: "Estrutura dissertativa, repertório de segurança pública e estudo de caso",
+    aliases: ["Critérios de correção discursiva AOCP"],
+    orderIndex: 1,
+  },
+
+  // ==================== QUESTÕES / SIMULADO ====================
+  {
+    id: "csubtop-sim-geral-70",
+    canonicalTopicId: "ctop-simulado-completo",
+    slug: "simulado-geral-70-questoes",
+    name: "Simulado Geral Cronometrado (70 questões estilo AOCP)",
+    aliases: ["Simulado completo PMPE QOPM"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-sim-redacao",
+    canonicalTopicId: "ctop-simulado-completo",
+    slug: "simulado-com-redacao",
+    name: "Simulado Completo com Discursiva / Redação",
+    aliases: ["Treino de tempo de prova + redação"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-sim-bloco-juridico",
+    canonicalTopicId: "ctop-simulado-bateria-aocp",
+    slug: "bateria-aocp-militar-juridicas",
+    name: "Bateria AOCP Militar — Disciplinas Jurídicas (Const., Adm., Penal, PP, CPM)",
+    aliases: ["Questões jurídicas provas militares AOCP"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-sim-bloco-basico",
+    canonicalTopicId: "ctop-simulado-bateria-aocp",
+    slug: "bateria-aocp-militar-basicas",
+    name: "Bateria AOCP Militar — Básicas (Português, RLM, Estatística, DH, Informática)",
+    aliases: ["Questões básicas provas militares AOCP"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-sim-erros-recorrentes",
+    canonicalTopicId: "ctop-simulado-caderno-erros",
+    slug: "bateria-correcao-caderno-erros",
+    name: "Bateria de Reapresentação — Caderno de Erros e Questões Difíceis",
+    aliases: ["Revisão ativa de erros"],
     orderIndex: 1,
   },
 ];
@@ -443,11 +1126,9 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
 const NOW = "2026-12-12T00:00:00Z";
 
 /**
- * Matriz inicial de equivalências entre os editais dos concursos.
- * Atenção às regras dos Exemplos 1 e 2:
- * - Teoria da Pena (geral, Espécies de pena, Aplicação da pena): PMPE Oficial, PCPE, PPPE, OAB/PE (4 concursos).
- * - Dosimetria da pena (subassunto): SOMENTE PMPE Oficial e OAB/PE (2 concursos)!
- * Inclui nomenclaturas diferentes de cada edital e sugestões geradas por IA aguardando revisão manual.
+ * Matriz de equivalências entre editais preservando integralmente:
+ * - Exemplo 1: Teoria da Pena (geral, Espécies, Aplicação) -> PMPE Oficial, PCPE, PPPE, OAB/PE (4 concursos).
+ * - Exemplo 2: Dosimetria da pena -> SOMENTE PMPE Oficial e OAB/PE (2 concursos).
  */
 export const SEED_EQUIVALENCES: EditalEquivalence[] = [
   // =========================================================================
@@ -498,7 +1179,6 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
     updatedAt: NOW,
   },
 
-  // Subassuntos de Teoria da Pena: Espécies de pena & Aplicação da pena (4 concursos)
   ...(["contest-pmpe-qopm", "contest-pcpe", "contest-pppe", "contest-oab-pe"] as const).flatMap((cid) => [
     {
       id: `eq-especies-${cid}`,
@@ -563,11 +1243,31 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
   // =========================================================================
   ...(["contest-pmpe-qopm", "contest-pcpe", "contest-pppe", "contest-oab-pe"] as const).flatMap((cid) => [
     {
+      id: `eq-aplicacao-lei-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Aplicação da Lei Penal no Tempo e no Espaço (Arts. 1º a 12 CP)",
+      canonicalSubjectId: "csub-penal",
+      canonicalTopicId: "ctop-penal-aplicacao",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
       id: `eq-fato-${cid}`,
       contestId: cid,
       editalTopicLabel: "Teoria Geral do Crime e Causas Excludentes de Ilicitude",
       canonicalSubjectId: "csub-penal",
       canonicalTopicId: "ctop-penal-fato",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-pessoapat-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Crimes contra a Pessoa e contra o Patrimônio",
+      canonicalSubjectId: "csub-penal",
+      canonicalTopicId: "ctop-penal-pessoa-patrimonio",
       provenance: "user_reviewed" as const,
       validatedByUser: true,
       updatedAt: NOW,
@@ -598,7 +1298,7 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
   ]),
 
   // =========================================================================
-  // Direito Constitucional (presente em todos os 5 concursos!)
+  // Direito Constitucional
   // =========================================================================
   ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe", "contest-pppe", "contest-oab-pe"] as const).map(
     (cid) => ({
@@ -625,11 +1325,41 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
     validatedByUser: true,
     updatedAt: NOW,
   })),
+  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe"] as const).map((cid) => ({
+    id: `eq-militares-${cid}`,
+    contestId: cid,
+    editalTopicLabel: "Administração Pública (Art. 37) e Militares dos Estados (Art. 42 CF)",
+    canonicalSubjectId: "csub-const",
+    canonicalTopicId: "ctop-const-militares",
+    provenance: "official" as const,
+    validatedByUser: true,
+    updatedAt: NOW,
+  })),
+  ...(["contest-pmpe-qopm", "contest-oab-pe"] as const).map((cid) => ({
+    id: `eq-const-poderes-${cid}`,
+    contestId: cid,
+    editalTopicLabel: "Organização dos Poderes, Justiça Militar Estadual (Art. 125) e Controle de Constitucionalidade",
+    canonicalSubjectId: "csub-const",
+    canonicalTopicId: "ctop-const-poderes",
+    provenance: "official" as const,
+    validatedByUser: true,
+    updatedAt: NOW,
+  })),
 
   // =========================================================================
   // Direito Administrativo
   // =========================================================================
   ...(["contest-pmpe-qopm", "contest-pcpe", "contest-oab-pe"] as const).flatMap((cid) => [
+    {
+      id: `eq-adm-princ-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Princípios e Organização da Administração Pública (Direta e Indireta)",
+      canonicalSubjectId: "csub-adm",
+      canonicalTopicId: "ctop-adm-principios-org",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
     {
       id: `eq-poderes-${cid}`,
       contestId: cid,
@@ -650,6 +1380,16 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
       validatedByUser: true,
       updatedAt: NOW,
     },
+    {
+      id: `eq-resp-improb-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Responsabilidade Civil do Estado (Art. 37 § 6º) e Improbidade Administrativa",
+      canonicalSubjectId: "csub-adm",
+      canonicalTopicId: "ctop-adm-resp-improb",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
   ]),
   ...(["contest-pmpe-qopm", "contest-oab-pe"] as const).map((cid) => ({
     id: `eq-lic-${cid}`,
@@ -665,16 +1405,28 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
   // =========================================================================
   // Direito Processual Penal
   // =========================================================================
-  ...(["contest-pmpe-qopm", "contest-pcpe", "contest-oab-pe"] as const).map((cid) => ({
-    id: `eq-ip-${cid}`,
-    contestId: cid,
-    editalTopicLabel: "Inquérito Policial, Provas e Cadeia de Custódia (CPP)",
-    canonicalSubjectId: "csub-procpenal",
-    canonicalTopicId: "ctop-pp-inquerito",
-    provenance: "user_reviewed" as const,
-    validatedByUser: true,
-    updatedAt: NOW,
-  })),
+  ...(["contest-pmpe-qopm", "contest-pcpe", "contest-oab-pe"] as const).flatMap((cid) => [
+    {
+      id: `eq-ip-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Inquérito Policial, Provas e Cadeia de Custódia (CPP)",
+      canonicalSubjectId: "csub-procpenal",
+      canonicalTopicId: "ctop-pp-inquerito",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-acaocomp-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Ação Penal, Competência e Sujeitos Processuais",
+      canonicalSubjectId: "csub-procpenal",
+      canonicalTopicId: "ctop-pp-acao-comp",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+  ]),
   ...(["contest-pmpe-qopm", "contest-pcpe", "contest-pppe", "contest-oab-pe"] as const).map((cid) => ({
     id: `eq-prisao-${cid}`,
     contestId: cid,
@@ -712,7 +1464,7 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
   {
     id: "eq-pmil-hier-qopm",
     contestId: "contest-pmpe-qopm",
-    editalTopicLabel: "Crimes contra a Autoridade ou Disciplina Militar (CPM)",
+    editalTopicLabel: "Crimes contra a Autoridade, Disciplina e Serviço Militar (CPM)",
     canonicalSubjectId: "csub-penalmil",
     canonicalTopicId: "ctop-pmil-hier",
     provenance: "official",
@@ -721,74 +1473,220 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
   },
 
   // =========================================================================
-  // Legislação Extravagante e PMPE
+  // Legislação Extravagante e Legislação Institucional PMPE
   // =========================================================================
-  ...(["contest-pmpe-qopm", "contest-pmpe-sd"] as const).map((cid) => ({
-    id: `eq-estatuto-${cid}`,
-    contestId: cid,
-    editalTopicLabel: "Estatuto dos Policiais Militares de Pernambuco (Lei Estadual nº 6.783/74)",
-    canonicalSubjectId: "csub-legext",
-    canonicalTopicId: "ctop-leg-estatuto",
-    provenance: "official" as const,
-    validatedByUser: true,
-    updatedAt: NOW,
-  })),
-  ...(["contest-pmpe-qopm", "contest-pcpe", "contest-pppe"] as const).map((cid) => ({
-    id: `eq-abuso-${cid}`,
-    contestId: cid,
-    editalTopicLabel: "Lei de Abuso de Autoridade (Lei nº 13.869/2019)",
-    canonicalSubjectId: "csub-legext",
-    canonicalTopicId: "ctop-leg-abuso",
-    provenance: "official" as const,
-    validatedByUser: true,
-    updatedAt: NOW,
-  })),
-
-  // =========================================================================
-  // Português, RLM, Direitos Humanos & Módulos Complementares
-  // =========================================================================
-  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe", "contest-pppe"] as const).map((cid) => ({
-    id: `eq-crase-${cid}`,
-    contestId: cid,
-    editalTopicLabel: "Regência verbal/nominal, crase e concordância",
-    canonicalSubjectId: "csub-port",
-    canonicalTopicId: "ctop-port-crase",
-    provenance: "user_reviewed" as const,
-    validatedByUser: true,
-    updatedAt: NOW,
-  })),
-  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe"] as const).map((cid) => ({
-    id: `eq-rlm-${cid}`,
-    contestId: cid,
-    editalTopicLabel: "Estruturas lógicas, equivalências e negações proposicionais",
-    canonicalSubjectId: "csub-rlm",
-    canonicalTopicId: "ctop-rlm-prop",
-    provenance: "user_reviewed" as const,
-    validatedByUser: true,
-    updatedAt: NOW,
-  })),
-  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe", "contest-pppe", "contest-oab-pe"] as const).map(
-    (cid) => ({
-      id: `eq-dh-${cid}`,
+  ...(["contest-pmpe-qopm", "contest-pmpe-sd"] as const).flatMap((cid) => [
+    {
+      id: `eq-estatuto-${cid}`,
       contestId: cid,
-      editalTopicLabel: "Direitos Humanos, Pacto de San José e Regras da ONU",
-      canonicalSubjectId: "csub-dh",
-      canonicalTopicId: "ctop-dh-conv",
-      provenance: "user_reviewed" as const,
+      editalTopicLabel: "Estatuto dos Policiais Militares de Pernambuco (Lei Estadual nº 6.783/74)",
+      canonicalSubjectId: "csub-legext",
+      canonicalTopicId: "ctop-leg-estatuto",
+      provenance: "official" as const,
       validatedByUser: true,
       updatedAt: NOW,
-    })
-  ),
+    },
+    {
+      id: `eq-cdme-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Código Disciplinar dos Militares de Pernambuco (Lei Estadual nº 11.817/00)",
+      canonicalSubjectId: "csub-legpmpe",
+      canonicalTopicId: "ctop-legpmpe-cdme",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+  ]),
   {
-    id: "eq-histpe-sd",
-    contestId: "contest-pmpe-sd",
-    editalTopicLabel: "História de Pernambuco: Revolução de 1817 e Confederação do Equador",
-    canonicalSubjectId: "csub-histpe",
-    canonicalTopicId: "ctop-sd-hist",
+    id: "eq-lob-qopm",
+    contestId: "contest-pmpe-qopm",
+    editalTopicLabel: "Organização Básica (LOB) e Lei de Promoções de Oficiais da PMPE",
+    canonicalSubjectId: "csub-legpmpe",
+    canonicalTopicId: "ctop-legpmpe-lob-promocoes",
     provenance: "official",
     validatedByUser: true,
     updatedAt: NOW,
   },
+  ...(["contest-pmpe-qopm", "contest-pcpe", "contest-pppe"] as const).flatMap((cid) => [
+    {
+      id: `eq-abuso-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Lei de Abuso de Autoridade (Lei nº 13.869/2019)",
+      canonicalSubjectId: "csub-legext",
+      canonicalTopicId: "ctop-leg-abuso",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-drogas-tortura-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Lei de Drogas (11.343/06), Tortura (9.455/97) e Crimes Hediondos (8.072/90)",
+      canonicalSubjectId: "csub-legext",
+      canonicalTopicId: "ctop-leg-drogas-tortura",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-desarm-maria-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Estatuto do Desarmamento, Lei Maria da Penha e Organizações Criminosas",
+      canonicalSubjectId: "csub-legext",
+      canonicalTopicId: "ctop-leg-desarm-maria",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+  ]),
+
+  // =========================================================================
+  // Português, RLM, Direitos Humanos, Informática e Redação
+  // =========================================================================
+  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe", "contest-pppe"] as const).flatMap((cid) => [
+    {
+      id: `eq-port-interp-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Compreensão, interpretação textual, coesão e reescrita",
+      canonicalSubjectId: "csub-port",
+      canonicalTopicId: "ctop-port-interp",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-port-morf-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Morfologia, conjunções, verbos e colocação pronominal",
+      canonicalSubjectId: "csub-port",
+      canonicalTopicId: "ctop-port-morfologia",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-port-sint-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Sintaxe do período simples/composto e pontuação",
+      canonicalSubjectId: "csub-port",
+      canonicalTopicId: "ctop-port-sintaxe",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-crase-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Regência verbal/nominal, crase e concordância",
+      canonicalSubjectId: "csub-port",
+      canonicalTopicId: "ctop-port-crase",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-info-seg-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Segurança da Informação, Redes e Protocolos",
+      canonicalSubjectId: "csub-informatica",
+      canonicalTopicId: "ctop-info-seguranca",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-info-off-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Sistemas Operacionais, Office e Planilhas",
+      canonicalSubjectId: "csub-informatica",
+      canonicalTopicId: "ctop-info-sistemas-office",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-redacao-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Dissertação Argumentativa e Estudo de Caso Policial",
+      canonicalSubjectId: "csub-redacao",
+      canonicalTopicId: "ctop-redacao-dissertacao",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+  ]),
+  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe"] as const).flatMap((cid) => [
+    {
+      id: `eq-rlm-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Estruturas lógicas, equivalências e negações proposicionais",
+      canonicalSubjectId: "csub-rlm",
+      canonicalTopicId: "ctop-rlm-prop",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-rlm-estat-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Análise Combinatória, Probabilidade e Estatística Descritiva",
+      canonicalSubjectId: "csub-rlm",
+      canonicalTopicId: "ctop-rlm-comb-estat",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+  ]),
+  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe", "contest-pppe", "contest-oab-pe"] as const).flatMap(
+    (cid) => [
+      {
+        id: `eq-dh-dudh-${cid}`,
+        contestId: cid,
+        editalTopicLabel: "Teoria Geral dos Direitos Humanos e DUDH (1948)",
+        canonicalSubjectId: "csub-dh",
+        canonicalTopicId: "ctop-dh-teoria-dudh",
+        provenance: "user_reviewed" as const,
+        validatedByUser: true,
+        updatedAt: NOW,
+      },
+      {
+        id: `eq-dh-${cid}`,
+        contestId: cid,
+        editalTopicLabel: "Direitos Humanos, Pacto de San José e Regras da ONU",
+        canonicalSubjectId: "csub-dh",
+        canonicalTopicId: "ctop-dh-conv",
+        provenance: "user_reviewed" as const,
+        validatedByUser: true,
+        updatedAt: NOW,
+      },
+    ]
+  ),
+
+  // =========================================================================
+  // Módulos Complementares & Questões/Simulado
+  // =========================================================================
+  ...(["contest-pmpe-sd", "contest-pmpe-qopm"] as const).flatMap((cid) => [
+    {
+      id: `eq-histpe-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "História de Pernambuco: Revolução de 1817 e Confederação do Equador",
+      canonicalSubjectId: "csub-histpe",
+      canonicalTopicId: "ctop-sd-hist",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-histpe-col-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Pernambuco Colonial, Invasões Holandesas e Atualidades de Segurança",
+      canonicalSubjectId: "csub-histpe",
+      canonicalTopicId: "ctop-histpe-colonial",
+      provenance: "user_reviewed" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+  ]),
   ...(["contest-pppe", "contest-oab-pe"] as const).map((cid) => ({
     id: `eq-lep-${cid}`,
     contestId: cid,
@@ -809,6 +1707,52 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
     validatedByUser: true,
     updatedAt: NOW,
   },
+  {
+    id: "eq-civil-oab",
+    contestId: "contest-oab-pe",
+    editalTopicLabel: "Direito Civil (Parte Geral e Obrigações) e Processo Civil (CPC)",
+    canonicalSubjectId: "csub-civil",
+    canonicalTopicId: "ctop-civil-obrigacoes",
+    provenance: "official",
+    validatedByUser: true,
+    updatedAt: NOW,
+  },
+
+  // Matéria genérica Questões / Simulado disponível em todos os concursos
+  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe", "contest-pppe", "contest-oab-pe"] as const).flatMap(
+    (cid) => [
+      {
+        id: `eq-sim-comp-${cid}`,
+        contestId: cid,
+        editalTopicLabel: "Simulado Completo Cronometrado",
+        canonicalSubjectId: "csub-questoes-simulado",
+        canonicalTopicId: "ctop-simulado-completo",
+        provenance: "user_reviewed" as const,
+        validatedByUser: true,
+        updatedAt: NOW,
+      },
+      {
+        id: `eq-sim-aocp-${cid}`,
+        contestId: cid,
+        editalTopicLabel: "Bateria de Questões — Provas Militares Instituto AOCP",
+        canonicalSubjectId: "csub-questoes-simulado",
+        canonicalTopicId: "ctop-simulado-bateria-aocp",
+        provenance: "user_reviewed" as const,
+        validatedByUser: true,
+        updatedAt: NOW,
+      },
+      {
+        id: `eq-sim-erros-${cid}`,
+        contestId: cid,
+        editalTopicLabel: "Revisão Geral por Questões e Caderno de Erros",
+        canonicalSubjectId: "csub-questoes-simulado",
+        canonicalTopicId: "ctop-simulado-caderno-erros",
+        provenance: "user_reviewed" as const,
+        validatedByUser: true,
+        updatedAt: NOW,
+      },
+    ]
+  ),
 
   // =========================================================================
   // Sugestões da IA aguardando validação manual da estudante (Seção 2!)

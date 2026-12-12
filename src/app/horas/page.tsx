@@ -19,6 +19,7 @@ import {
   computeGlobalAccounting,
   getContestsForCanonicalContent,
   getSessionsForContest,
+  getTopicIncidenceMeta,
 } from "@/lib/equivalence";
 
 export default function HorasPage() {
@@ -63,6 +64,20 @@ export default function HorasPage() {
   const [manualQuestions, setManualQuestions] = useState("20");
   const [manualCorrect, setManualCorrect] = useState("16");
   const [manualNotes, setManualNotes] = useState("");
+  // Blocos extras opcionais no registro manual (quando estudou mais de uma matéria/assunto no mesmo registro)
+  const [extraBlocks, setExtraBlocks] = useState<
+    Array<{
+      id: string;
+      subjectId: string;
+      canonicalTopicId: string;
+      canonicalSubtopicId: string;
+      topicName: string;
+      minutes: string;
+      questionsSolved: string;
+      questionsCorrect: string;
+    }>
+  >([]);
+
   const [manualFeedback, setManualFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const effTimerSub = activeSubjects.some((s) => s.id === timerSubjectId)
@@ -157,10 +172,42 @@ export default function HorasPage() {
       notes: manualNotes.trim(),
       sessionDate: manualDate,
     });
-    setManualFeedback({ ok: res.ok, msg: res.message });
+
+    let extraSaved = 0;
+    for (const blk of extraBlocks) {
+      const bMins = Math.max(1, Number(blk.minutes) || 0);
+      const bCanonSub = db.subjects.find((s) => s.id === blk.subjectId)?.canonicalSubjectId;
+      const bTopic = db.canonicalTopics.find((t) => t.id === blk.canonicalTopicId);
+      const bSub = db.canonicalSubtopics.find((st) => st.id === blk.canonicalSubtopicId);
+      const bName = blk.topicName.trim() || bTopic?.name;
+      if (!blk.subjectId || !bName || bMins <= 0) continue;
+      const rExtra = addManualSession({
+        subjectId: blk.subjectId,
+        canonicalSubjectId: bCanonSub,
+        canonicalTopicId: blk.canonicalTopicId || undefined,
+        canonicalSubtopicId: blk.canonicalSubtopicId || undefined,
+        topicName: bName,
+        subtopicName: bSub?.name,
+        durationMinutes: bMins,
+        questionsSolved: Number(blk.questionsSolved) || 0,
+        questionsCorrect: Number(blk.questionsCorrect) || 0,
+        notes: manualNotes.trim(),
+        sessionDate: manualDate,
+      });
+      if (rExtra.ok) extraSaved += 1;
+    }
+
+    setManualFeedback({
+      ok: res.ok,
+      msg:
+        res.ok && extraSaved > 0
+          ? `Salvo com sucesso (${1 + extraSaved} matérias/assuntos registrados sem duplicar horas globais)!`
+          : res.message,
+    });
     if (res.ok) {
       setManualTopic("");
       setManualNotes("");
+      setExtraBlocks([]);
     }
   }
 
@@ -275,12 +322,16 @@ export default function HorasPage() {
                 }}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs disabled:opacity-60"
               >
-                <option value="">Selecionar assunto (opcional)</option>
-                {timerTopicOptions.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
+                <option value="">Selecionar assunto da disciplina...</option>
+                {timerTopicOptions.map((t) => {
+                  const inc = getTopicIncidenceMeta(db, t.id, db.activeContestId);
+                  return (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                      {inc ? ` [${inc.shortLabel} · Últ. prova: ${inc.lastExamCount}q]` : ""}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           </div>
@@ -493,12 +544,16 @@ export default function HorasPage() {
                 }}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
               >
-                <option value="">Selecionar assunto da taxonomia...</option>
-                {manualTopicOptions.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
+                <option value="">Selecionar assunto da disciplina...</option>
+                {manualTopicOptions.map((t) => {
+                  const inc = getTopicIncidenceMeta(db, t.id, db.activeContestId);
+                  return (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                      {inc ? ` [${inc.shortLabel} · Últ. prova: ${inc.lastExamCount}q]` : ""}
+                    </option>
+                  );
+                })}
               </select>
             </div>
             <div>
@@ -597,6 +652,160 @@ export default function HorasPage() {
             </div>
           </div>
 
+          {/* Outras matérias/assuntos estudados no mesmo bloco (opcional) */}
+          {extraBlocks.length > 0 && (
+            <div className="space-y-2.5 pt-1">
+              {extraBlocks.map((blk, idx) => {
+                const bCanonSub = db.subjects.find((s) => s.id === blk.subjectId)?.canonicalSubjectId;
+                const bTopics = db.canonicalTopics.filter((t) => t.canonicalSubjectId === bCanonSub);
+                const bSubs = db.canonicalSubtopics.filter(
+                  (st) => st.canonicalTopicId === blk.canonicalTopicId
+                );
+                return (
+                  <div
+                    key={blk.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-bold text-blue-700 dark:text-blue-400">
+                      <span>Matéria / Assunto adicional #{idx + 2}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExtraBlocks((prev) => prev.filter((x) => x.id !== blk.id))
+                        }
+                        className="text-rose-600 hover:underline cursor-pointer"
+                      >
+                        Remover
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <select
+                        value={blk.subjectId}
+                        onChange={(e) =>
+                          setExtraBlocks((prev) =>
+                            prev.map((x) =>
+                              x.id === blk.id
+                                ? {
+                                    ...x,
+                                    subjectId: e.target.value,
+                                    canonicalTopicId: "",
+                                    canonicalSubtopicId: "",
+                                  }
+                                : x
+                            )
+                          )
+                        }
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
+                      >
+                        {activeSubjects.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={blk.canonicalTopicId}
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          const found = db.canonicalTopics.find((t) => t.id === id);
+                          setExtraBlocks((prev) =>
+                            prev.map((x) =>
+                              x.id === blk.id
+                                ? {
+                                    ...x,
+                                    canonicalTopicId: id,
+                                    canonicalSubtopicId: "",
+                                    topicName: found?.name ?? x.topicName,
+                                  }
+                                : x
+                            )
+                          );
+                        }}
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="">Selecionar assunto...</option>
+                        {bTopics.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <select
+                        disabled={bSubs.length === 0}
+                        value={blk.canonicalSubtopicId}
+                        onChange={(e) =>
+                          setExtraBlocks((prev) =>
+                            prev.map((x) =>
+                              x.id === blk.id ? { ...x, canonicalSubtopicId: e.target.value } : x
+                            )
+                          )
+                        }
+                        className="sm:col-span-2 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs disabled:opacity-50"
+                      >
+                        <option value="">Subassunto (opcional)</option>
+                        {bSubs.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Min"
+                        value={blk.minutes}
+                        onChange={(e) =>
+                          setExtraBlocks((prev) =>
+                            prev.map((x) => (x.id === blk.id ? { ...x, minutes: e.target.value } : x))
+                          )
+                        }
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Questões"
+                        value={blk.questionsSolved}
+                        onChange={(e) =>
+                          setExtraBlocks((prev) =>
+                            prev.map((x) =>
+                              x.id === blk.id ? { ...x, questionsSolved: e.target.value } : x
+                            )
+                          )
+                        }
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() =>
+              setExtraBlocks((prev) => [
+                ...prev,
+                {
+                  id: `eb-${Date.now()}-${prev.length}`,
+                  subjectId: activeSubjects[1]?.id ?? activeSubjects[0]?.id ?? "",
+                  canonicalTopicId: "",
+                  canonicalSubtopicId: "",
+                  topicName: "",
+                  minutes: "30",
+                  questionsSolved: "10",
+                  questionsCorrect: "8",
+                },
+              ])
+            }
+            className="w-full rounded-xl border border-dashed border-blue-300 dark:border-blue-700 bg-blue-50/40 dark:bg-blue-950/30 py-2 text-xs font-bold text-blue-800 dark:text-blue-200 hover:bg-blue-100/50 cursor-pointer"
+          >
+            + Informar outra matéria e assunto estudados hoje
+          </button>
+
           <div>
             <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
               Observações
@@ -684,7 +893,7 @@ export default function HorasPage() {
                           style={{ backgroundColor: subj?.color ?? "#1D4ED8" }}
                         />
                         <span className="font-bold text-slate-900 dark:text-slate-100">
-                          {subj?.shortName}
+                          {subj?.name ?? subj?.shortName}
                         </span>
                         {isShared && originContest && (
                           <span className="rounded-full bg-indigo-50 dark:bg-indigo-900/50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-200">

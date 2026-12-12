@@ -152,6 +152,7 @@ try {
       files: [
         path.join(ROOT, "src/lib/backup.ts"),
         path.join(ROOT, "src/data/seedDatabase.ts"),
+        path.join(ROOT, "src/lib/equivalence.ts"),
       ],
     })
   );
@@ -260,6 +261,61 @@ try {
     pass("Recuperação incremental mesclou exatamente +1 sessão nova e ignorou todas as existentes");
   } else {
     fail(`Falha no merge incremental: ${JSON.stringify(mergeInc)}`);
+  }
+
+  console.log("\n=== 5. TESTES FUNCIONAIS v3 (MATÉRIAS, QUESTÕES/SIMULADO, EQUIVALÊNCIA E RADAR MILITAR AOCP) ===");
+  const {
+    getContestsForCanonicalContent,
+    getAocpQuestionsForPmpeEdital,
+    isQuestionFromMilitaryExam,
+    computeGlobalAccounting,
+  } = require(path.join(distSrc, "lib/equivalence.js"));
+
+  const qopmSubs = baseDb.subjects.filter((s) => s.contestId === "contest-pmpe-qopm");
+  if (qopmSubs.some((s) => s.name === "Questões / Simulado") && qopmSubs.length >= 13) {
+    pass(`PMPE Oficial expandida para ${qopmSubs.length} matérias (incluindo "Questões / Simulado", "Legislação Institucional PMPE", "Informática" e "Redação")`);
+  } else {
+    fail(`Matérias PMPE incompletas: ${qopmSubs.map((s) => s.name).join(", ")}`);
+  }
+
+  if (baseDb.canonicalTopics.length >= 40 && baseDb.canonicalSubtopics.length >= 70) {
+    pass(`Taxonomia subdividida: ${baseDb.canonicalSubjects.length} disciplinas, ${baseDb.canonicalTopics.length} assuntos e ${baseDb.canonicalSubtopics.length} subassuntos`);
+  } else {
+    fail(`Subdivisão insuficiente: topics=${baseDb.canonicalTopics.length}, subtopics=${baseDb.canonicalSubtopics.length}`);
+  }
+
+  const teoriaContests = getContestsForCanonicalContent(baseDb, "ctop-penal-teoria-pena");
+  const dosimContests = getContestsForCanonicalContent(baseDb, "ctop-penal-teoria-pena", "csubtop-penal-dosimetria");
+  if (teoriaContests.length === 4 && dosimContests.length === 2) {
+    pass("Regras de equivalência preservadas: Teoria da Pena (4 concursos) e Dosimetria da pena (somente PMPE Oficial e OAB/PE)");
+  } else {
+    fail(`Falha equivalência: teoria=${teoriaContests.length}, dosimetria=${dosimContests.length}`);
+  }
+
+  const aocpAll = getAocpQuestionsForPmpeEdital(baseDb, { militaryOnly: false });
+  const aocpMil = getAocpQuestionsForPmpeEdital(baseDb, { militaryOnly: true });
+  if (aocpMil.length >= 10 && aocpMil.length < aocpAll.length && aocpMil.every((q) => isQuestionFromMilitaryExam(q))) {
+    pass(`Filtro Somente Provas Militares AOCP validado: ${aocpMil.length} questões militares puras (excluindo ${aocpAll.length - aocpMil.length} questões civis)`);
+  } else {
+    fail(`Falha filtro militar AOCP: mil=${aocpMil.length}, all=${aocpAll.length}`);
+  }
+
+  const qopmCls = baseDb.questionClassifications.filter((c) => c.contestId === "contest-pmpe-qopm");
+  const altaCnt = qopmCls.filter((c) => (c.militaryAocpChanceLevel || c.incidenceLevel) === "alta").length;
+  const mediaCnt = qopmCls.filter((c) => (c.militaryAocpChanceLevel || c.incidenceLevel) === "media").length;
+  const baixaCnt = qopmCls.filter((c) => (c.militaryAocpChanceLevel || c.incidenceLevel) === "baixa").length;
+  const withLastExam = qopmCls.filter((c) => (c.lastExamQuestionCount || 0) > 0).length;
+  if (altaCnt > 0 && mediaCnt > 0 && baixaCnt > 0 && withLastExam >= 20) {
+    pass(`Radar Militar AOCP + Última Prova PMPE populado: ${qopmCls.length} assuntos (${altaCnt} Alta, ${mediaCnt} Média, ${baixaCnt} Pouca · ${withLastExam} com dados da Última Prova 2024)`);
+  } else {
+    fail(`Matriz militar AOCP incompleta: alta=${altaCnt}, media=${mediaCnt}, baixa=${baixaCnt}, lastExam=${withLastExam}`);
+  }
+
+  const acct = computeGlobalAccounting(baseDb);
+  if (acct.realTotalMinutes > 0 && acct.byContest.length === 5) {
+    pass(`Contabilização global 1× íntegra (${acct.realTotalMinutes} min reais, refletidos nos 5 concursos sem multiplicação)`);
+  } else {
+    fail("Falha na contabilização global sem duplicidade");
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

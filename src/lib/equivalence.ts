@@ -5,7 +5,9 @@ import {
   CanonicalTopic,
   Contest,
   EditalEquivalence,
+  IncidenceLevel,
   Question,
+  QuestionClassification,
   StudySession,
   TopicStudyStatus,
   UserAnswer,
@@ -568,7 +570,56 @@ export function computeTopicHierarchyForContest(
 // BANCO DE QUESTÕES — INSTITUTO AOCP MULTI-CONCURSOS (Seção 4)
 // ============================================================================
 
-export function getAocpQuestionsForPmpeEdital(db: AppDatabase): Question[] {
+export function isQuestionFromMilitaryExam(q: Question): boolean {
+  if (typeof q.isMilitaryExam === "boolean") return q.isMilitaryExam;
+  if (q.contestId === "contest-pmpe-qopm" || q.contestId === "contest-pmpe-sd") return true;
+  return /\b(pmpe|pm-go|pmgo|pm-df|pmdf|pm-es|pmes|pmto|pmsc|cbmpe|militar)\b/i.test(
+    `${q.originContestName ?? ""} ${q.originLabel}`
+  );
+}
+
+export function getTopicIncidenceMeta(
+  db: AppDatabase,
+  canonicalTopicId?: string,
+  contestId: string = "contest-pmpe-qopm"
+): {
+  level: IncidenceLevel;
+  label: string;
+  shortLabel: string;
+  lastExamCount: number;
+  militaryExamsPresent: number;
+  militaryExamsTotal: number;
+  manuallyVerified: boolean;
+  classification?: QuestionClassification;
+} | null {
+  if (!canonicalTopicId) return null;
+  const cls =
+    db.questionClassifications.find(
+      (c) => c.contestId === contestId && c.canonicalTopicId === canonicalTopicId
+    ) ?? db.questionClassifications.find((c) => c.canonicalTopicId === canonicalTopicId);
+  if (!cls) return null;
+  const level = cls.militaryAocpChanceLevel ?? cls.incidenceLevel;
+  const labelMap: Record<IncidenceLevel, { label: string; shortLabel: string }> = {
+    alta: { label: "Alta chance / incidência", shortLabel: "Alta" },
+    media: { label: "Média chance / incidência", shortLabel: "Média" },
+    baixa: { label: "Pouca / baixa incidência", shortLabel: "Pouca" },
+    sem_historico: { label: "Novo / sem histórico", shortLabel: "Novo" },
+  };
+  return {
+    level,
+    ...labelMap[level],
+    lastExamCount: cls.lastExamQuestionCount ?? 0,
+    militaryExamsPresent: cls.militaryAocpExamsPresent ?? cls.examsAnalyzed,
+    militaryExamsTotal: cls.militaryAocpExamsTotal ?? 6,
+    manuallyVerified: cls.manuallyVerified,
+    classification: cls,
+  };
+}
+
+export function getAocpQuestionsForPmpeEdital(
+  db: AppDatabase,
+  options?: { militaryOnly?: boolean }
+): Question[] {
   const pmpeTopicIds = new Set(
     db.editalEquivalences
       .filter((eq) => eq.contestId === "contest-pmpe-qopm" && eq.validatedByUser)
@@ -577,6 +628,7 @@ export function getAocpQuestionsForPmpeEdital(db: AppDatabase): Question[] {
 
   return db.questions.filter((q) => {
     if (q.examBoardId !== "board-aocp") return false;
+    if (options?.militaryOnly && !isQuestionFromMilitaryExam(q)) return false;
     if (q.contestId === "contest-pmpe-qopm") return true;
     if (q.canonicalTopicId && pmpeTopicIds.has(q.canonicalTopicId)) return true;
     return false;
@@ -620,8 +672,11 @@ export interface AocpAnalyticsSummary {
   }>;
 }
 
-export function computeAocpAnalytics(db: AppDatabase): AocpAnalyticsSummary {
-  const aocpQuestions = getAocpQuestionsForPmpeEdital(db);
+export function computeAocpAnalytics(
+  db: AppDatabase,
+  options?: { militaryOnly?: boolean }
+): AocpAnalyticsSummary {
+  const aocpQuestions = getAocpQuestionsForPmpeEdital(db, options);
   const aocpIds = new Set(aocpQuestions.map((q) => q.id));
   const aocpAnswers = db.userAnswers.filter((a) => aocpIds.has(a.questionId));
 

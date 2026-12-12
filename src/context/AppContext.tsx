@@ -20,6 +20,7 @@ import {
   Question,
   QuestionClassification,
   QuestionValidationStatus,
+  StudiedEntryItem,
   StudyCalendarItem,
   StudyGoal,
   StudySession,
@@ -37,10 +38,12 @@ import {
 } from "@/lib/backup";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabaseClient";
 import {
+  bindDatabaseToUserId,
   CloudUsageMetrics,
   fetchAiUsageSummary,
   fetchCloudWorkspace,
   saveCloudWorkspace,
+  syncUserProfileToDb,
   verifyAuthorizedAccount,
 } from "@/lib/supabaseSync";
 
@@ -168,6 +171,7 @@ interface AppContextValue {
   addCalendarItem: (input: {
     subjectId: string;
     topicName: string;
+    subtopicName?: string;
     canonicalTopicId?: string;
     canonicalSubtopicId?: string;
     activityType: CalendarActivityType;
@@ -181,7 +185,9 @@ interface AppContextValue {
     itemId: string,
     status: CalendarActivityStatus,
     actualMinutes?: number,
-    actualQuestions?: number
+    actualQuestions?: number,
+    studiedEntries?: StudiedEntryItem[],
+    logToStudyHistory?: boolean
   ) => void;
   deleteCalendarItem: (itemId: string) => void;
   // Goals
@@ -214,10 +220,33 @@ interface AppContextValue {
     patch: Partial<
       Pick<
         QuestionClassification,
-        "subjectId" | "topicName" | "subtopicName" | "incidenceLevel" | "questionCount" | "manuallyVerified"
+        | "subjectId"
+        | "canonicalTopicId"
+        | "topicName"
+        | "subtopicName"
+        | "incidenceLevel"
+        | "questionCount"
+        | "lastExamQuestionCount"
+        | "militaryAocpExamsPresent"
+        | "militaryAocpExamsTotal"
+        | "militaryAocpQuestionCount"
+        | "militaryAocpChanceLevel"
+        | "manuallyVerified"
       >
     >
   ) => void;
+  addClassification: (input: {
+    subjectId: string;
+    canonicalTopicId?: string;
+    topicName: string;
+    subtopicName: string;
+    incidenceLevel: IncidenceLevel;
+    lastExamQuestionCount: number;
+    militaryAocpExamsPresent: number;
+    militaryAocpExamsTotal: number;
+    militaryAocpQuestionCount: number;
+    inCurrentEdital: boolean;
+  }) => void;
   addExam: (exam: Omit<Exam, "id" | "importedAt">) => void;
   // AI Recommendations, Settings & Persistent Chat
   approveRecommendation: (recId: string) => void;
@@ -285,12 +314,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
           if (check.authorized) {
             authUserIdRef.current = session.user.id;
+            localDb = bindDatabaseToUserId(localDb, session.user.id, session.user.email ?? "");
             localDb.isAuthenticated = true;
-            localDb.user = {
-              ...localDb.user,
-              id: session.user.id,
-              email: session.user.email ?? "",
-            };
+
+            // Sincroniza perfil relacional em public.users (id = auth.uid())
+            void syncUserProfileToDb(
+              client,
+              session.user.id,
+              session.user.email ?? "",
+              localDb.user,
+              localDb.themeMode
+            );
 
             // Sincroniza estado da nuvem sem descartar histórico local (merge idempotente)
             const cloudRes = await fetchCloudWorkspace(client, session.user.id);
@@ -302,7 +336,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               });
               const merged = await parseAndRestoreBackup(cloudEnvelopeJson, localDb, "merge");
               if (merged.ok) {
-                localDb = { ...merged.nextDb, isAuthenticated: true };
+                localDb = bindDatabaseToUserId(
+                  { ...merged.nextDb, isAuthenticated: true },
+                  session.user.id,
+                  session.user.email ?? ""
+                );
               }
               if (active) {
                 setLastSyncedAt(cloudRes.updatedAt ?? null);
@@ -495,16 +533,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const cloudRes = await fetchCloudWorkspace(client, data.user.id);
 
     setDb((prev) => {
-      const baseWithUser: AppDatabase = {
-        ...prev,
+      const bound = bindDatabaseToUserId(prev, data.user!.id, data.user!.email ?? cleanEmail);
+      void syncUserProfileToDb(
+        client,
+        data.user!.id,
+        data.user!.email ?? cleanEmail,
+        bound.user,
+        bound.themeMode
+      );
+      return {
+        ...bound,
         isAuthenticated: true,
-        user: {
-          ...prev.user,
-          id: data.user!.id,
-          email: data.user!.email ?? cleanEmail,
-        },
       };
-      return baseWithUser;
     });
 
     if (cloudRes.found && cloudRes.data) {
@@ -522,7 +562,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ).then((res) => {
           if (res.ok) {
             skipNextCloudSaveRef.current = true;
-            setDb({ ...res.nextDb, isAuthenticated: true });
+            setDb(
+              bindDatabaseToUserId(
+                { ...res.nextDb, isAuthenticated: true },
+                data.user!.id,
+                data.user!.email ?? cleanEmail
+              )
+            );
           }
         });
         return mergedTarget;
@@ -583,10 +629,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updateProfile = useCallback((patch: Partial<UserProfile>) => {
-    setDb((prev) => ({
-      ...prev,
-      user: { ...prev.user, ...patch },
-    }));
+    setDb((prev) => {
+      const nextUser = { ...prev.user, ...patch };
+      const client = getSupabaseClient();
+      if (client && authUserIdRef.current) {
+        void syncUserProfileToDb(
+          client,
+          authUserIdRef.current,
+          nextUser.email,
+          nextUser,
+          prev.themeMode
+        );
+      }
+      return {
+        ...prev,
+        user: nextUser,
+      };
+    });
   }, []);
 
   const updatePassword = useCallback(async (newPassword: string) => {
@@ -1324,6 +1383,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (input: {
       subjectId: string;
       topicName: string;
+      subtopicName?: string;
       canonicalTopicId?: string;
       canonicalSubtopicId?: string;
       activityType: CalendarActivityType;
@@ -1357,15 +1417,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       itemId: string,
       status: CalendarActivityStatus,
       actualMinutes?: number,
-      actualQuestions?: number
+      actualQuestions?: number,
+      studiedEntries?: StudiedEntryItem[],
+      logToStudyHistory: boolean = false
     ) => {
-      setDb((prev) => ({
-        ...prev,
-        studyCalendar: prev.studyCalendar.map((item) => {
+      setDb((prev) => {
+        const target = prev.studyCalendar.find((c) => c.id === itemId);
+        if (!target) return prev;
+
+        const nextCalendar = prev.studyCalendar.map((item) => {
           if (item.id !== itemId) return item;
           return {
             ...item,
             status,
+            studiedEntries:
+              status === "concluida"
+                ? studiedEntries ?? item.studiedEntries
+                : status === "nao_realizada"
+                ? undefined
+                : item.studiedEntries,
             actualMinutes:
               status === "concluida"
                 ? actualMinutes ?? item.plannedMinutes
@@ -1379,8 +1449,73 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 ? 0
                 : item.actualQuestions,
           };
-        }),
-      }));
+        });
+
+        let nextSessions = prev.studySessions;
+        if (status === "concluida" && logToStudyHistory) {
+          const entriesToLog: StudiedEntryItem[] =
+            studiedEntries && studiedEntries.length > 0
+              ? studiedEntries
+              : [
+                  {
+                    subjectId: target.subjectId,
+                    subjectName:
+                      prev.subjects.find((s) => s.id === target.subjectId)?.name ?? "Disciplina",
+                    canonicalSubjectId: prev.subjects.find((s) => s.id === target.subjectId)
+                      ?.canonicalSubjectId,
+                    canonicalTopicId: target.canonicalTopicId,
+                    canonicalSubtopicId: target.canonicalSubtopicId,
+                    topicName: target.topicName,
+                    subtopicName: target.subtopicName,
+                    minutes: actualMinutes ?? target.plannedMinutes,
+                    questionsSolved: actualQuestions ?? target.plannedQuestions,
+                    questionsCorrect: 0,
+                  },
+                ];
+
+          const newOnes: StudySession[] = [];
+          entriesToLog.forEach((entry, idx) => {
+            const mins = Math.max(
+              1,
+              entry.minutes ?? Math.round((actualMinutes ?? target.plannedMinutes) / entriesToLog.length)
+            );
+            const fp = `cal-done:${itemId}:${idx}:${entry.subjectId}:${entry.canonicalTopicId ?? entry.topicName.toLowerCase()}`;
+            if (prev.studySessions.some((s) => s.dedupFingerprint === fp)) return;
+            const subj = prev.subjects.find((s) => s.id === entry.subjectId);
+            newOnes.push({
+              id: `sess-cal-${Date.now()}-${idx}`,
+              userId: prev.user.id,
+              contestId: target.contestId,
+              subjectId: entry.subjectId,
+              canonicalSubjectId: entry.canonicalSubjectId ?? subj?.canonicalSubjectId,
+              canonicalTopicId: entry.canonicalTopicId,
+              canonicalSubtopicId: entry.canonicalSubtopicId,
+              topicName: entry.topicName,
+              subtopicName: entry.subtopicName,
+              mode: "manual",
+              durationMinutes: mins,
+              questionsSolved: Math.max(0, entry.questionsSolved ?? 0),
+              questionsCorrect: Math.min(
+                Math.max(0, entry.questionsCorrect ?? 0),
+                Math.max(0, entry.questionsSolved ?? 0)
+              ),
+              notes: `Concluído via Calendário (${target.startTime})${target.notes ? ` · ${target.notes}` : ""}`,
+              sessionDate: target.scheduledDate,
+              dedupFingerprint: fp,
+              createdAt: new Date().toISOString(),
+            });
+          });
+          if (newOnes.length > 0) {
+            nextSessions = [...newOnes, ...prev.studySessions];
+          }
+        }
+
+        return {
+          ...prev,
+          studyCalendar: nextCalendar,
+          studySessions: nextSessions,
+        };
+      });
     },
     []
   );
@@ -1580,7 +1715,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       patch: Partial<
         Pick<
           QuestionClassification,
-          "subjectId" | "topicName" | "subtopicName" | "incidenceLevel" | "questionCount" | "manuallyVerified"
+          | "subjectId"
+          | "canonicalTopicId"
+          | "topicName"
+          | "subtopicName"
+          | "incidenceLevel"
+          | "questionCount"
+          | "lastExamQuestionCount"
+          | "militaryAocpExamsPresent"
+          | "militaryAocpExamsTotal"
+          | "militaryAocpQuestionCount"
+          | "militaryAocpChanceLevel"
+          | "manuallyVerified"
         >
       >
     ) => {
@@ -1591,6 +1737,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ? {
                 ...c,
                 ...patch,
+                militaryAocpChanceLevel:
+                  patch.militaryAocpChanceLevel ??
+                  patch.incidenceLevel ??
+                  c.militaryAocpChanceLevel,
                 provenance: "user_reviewed",
                 manuallyVerified: true,
                 updatedAt: new Date().toISOString(),
@@ -1600,6 +1750,50 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
     },
     []
+  );
+
+  const addClassification = useCallback(
+    (input: {
+      subjectId: string;
+      canonicalTopicId?: string;
+      topicName: string;
+      subtopicName: string;
+      incidenceLevel: IncidenceLevel;
+      lastExamQuestionCount: number;
+      militaryAocpExamsPresent: number;
+      militaryAocpExamsTotal: number;
+      militaryAocpQuestionCount: number;
+      inCurrentEdital: boolean;
+    }) => {
+      const totalQ = Math.max(input.militaryAocpQuestionCount, input.lastExamQuestionCount);
+      const newCls: QuestionClassification = {
+        id: `cls-man-${Date.now()}`,
+        contestId: db.activeContestId,
+        subjectId: input.subjectId,
+        canonicalTopicId: input.canonicalTopicId,
+        topicName: input.topicName.trim(),
+        subtopicName: input.subtopicName.trim(),
+        questionCount: totalQ,
+        percentage: Number(Math.min(100, (totalQ / 210) * 100).toFixed(1)),
+        incidenceLevel: input.incidenceLevel,
+        examsAnalyzed: input.militaryAocpExamsTotal,
+        lastExamQuestionCount: input.lastExamQuestionCount,
+        militaryAocpExamsPresent: input.militaryAocpExamsPresent,
+        militaryAocpExamsTotal: input.militaryAocpExamsTotal,
+        militaryAocpQuestionCount: input.militaryAocpQuestionCount,
+        militaryAocpChanceLevel: input.incidenceLevel,
+        isMilitaryAocpFocus: true,
+        provenance: "user_reviewed",
+        manuallyVerified: true,
+        inCurrentEdital: input.inCurrentEdital,
+        updatedAt: new Date().toISOString(),
+      };
+      setDb((prev) => ({
+        ...prev,
+        questionClassifications: [newCls, ...prev.questionClassifications],
+      }));
+    },
+    [db.activeContestId]
   );
 
   const addExam = useCallback((exam: Omit<Exam, "id" | "importedAt">) => {
@@ -1762,6 +1956,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteFlashcard,
       importEditalDocument,
       updateClassification,
+      addClassification,
       addExam,
       approveRecommendation,
       rejectRecommendation,
@@ -1825,6 +2020,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteFlashcard,
       importEditalDocument,
       updateClassification,
+      addClassification,
       addExam,
       approveRecommendation,
       rejectRecommendation,

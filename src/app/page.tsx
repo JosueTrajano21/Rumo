@@ -15,6 +15,7 @@ import {
   Flame,
   GitBranch,
   RefreshCw,
+  Shield,
   Target,
   TrendingUp,
 } from "lucide-react";
@@ -83,6 +84,20 @@ export default function DashboardPage() {
           questions: s.questionsSolved,
         })),
     [metrics.bySubject]
+  );
+
+  const topMilitaryTopics = useMemo(
+    () =>
+      db.questionClassifications
+        .filter((c) => c.contestId === db.activeContestId && c.isMilitaryAocpFocus !== false)
+        .sort(
+          (a, b) =>
+            (b.lastExamQuestionCount ?? 0) - (a.lastExamQuestionCount ?? 0) ||
+            (b.militaryAocpQuestionCount ?? b.questionCount) -
+              (a.militaryAocpQuestionCount ?? a.questionCount)
+        )
+        .slice(0, 4),
+    [db.questionClassifications, db.activeContestId]
   );
 
   const evolutionData =
@@ -169,6 +184,83 @@ export default function DashboardPage() {
           Assuntos, Subassuntos & Equivalências <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </section>
+
+      {/* Radar Focado: Última Prova PMPE 2024 + Somente Provas Militares AOCP */}
+      {topMilitaryTopics.length > 0 && (
+        <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="h-8 w-8 rounded-xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <Shield className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+                  Radar Estratégico — Última Prova PMPE (2024) & Provas Militares AOCP
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Assuntos de maior chance histórica considerando exclusivamente provas militares da banca AOCP
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/incidencia"
+                className="rounded-xl bg-[#0F294A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#173B66]"
+              >
+                Abrir Radar Completo
+              </Link>
+              <Link
+                href="/questoes?mode=aocp_military"
+                className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100"
+              >
+                Questões Militares AOCP
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {topMilitaryTopics.map((item) => {
+              const subj = db.subjects.find((s) => s.id === item.subjectId);
+              const lvl = item.militaryAocpChanceLevel ?? item.incidenceLevel;
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 truncate">
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: subj?.color ?? "#1D4ED8" }}
+                      />
+                      {subj?.shortName}
+                    </span>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase ${
+                        lvl === "alta"
+                          ? "bg-rose-100 text-rose-800"
+                          : lvl === "media"
+                          ? "bg-amber-100 text-amber-900"
+                          : "bg-blue-100 text-blue-800"
+                      }`}
+                    >
+                      {lvl === "alta" ? "Alta" : lvl === "media" ? "Média" : "Pouca"}
+                    </span>
+                  </div>
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-2">
+                    {item.topicName}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Última prova: <strong>{item.lastExamQuestionCount ?? 0} q</strong> ·{" "}
+                    {item.militaryAocpExamsPresent ?? item.examsAnalyzed}/
+                    {item.militaryAocpExamsTotal ?? 6} provas mil.
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* KPI Grid (RF02) */}
       <section className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 sm:gap-4">

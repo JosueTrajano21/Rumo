@@ -910,6 +910,44 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     delete (rawUser as Record<string, unknown>).passwordHash;
   }
 
+  // Mescla novos assuntos canônicos, subassuntos, equivalências, exames e matriz militar AOCP
+  // preservando 100% das personalizações e do histórico já registrado pela estudante!
+  const mergeById = <T extends { id: string }>(existing: T[] | undefined, defaults: T[]): T[] => {
+    if (!existing?.length) return defaults;
+    const seen = new Set(existing.map((x) => x.id));
+    return [...existing, ...defaults.filter((d) => !seen.has(d.id))];
+  };
+
+  const mergedCanonicalSubjects = mergeById(raw.canonicalSubjects, seed.canonicalSubjects);
+  const mergedCanonicalTopics = mergeById(raw.canonicalTopics, seed.canonicalTopics);
+  const mergedCanonicalSubtopics = mergeById(raw.canonicalSubtopics, seed.canonicalSubtopics);
+  const mergedEquivalences = mergeById(raw.editalEquivalences, seed.editalEquivalences);
+  const mergedTopics = mergeById(raw.topics, seed.topics);
+  const mergedExams = mergeById(raw.exams, seed.exams);
+
+  // Enriquece classificações existentes com dados do Radar Militar AOCP sem perder edições manuais
+  const seedClsMap = new Map(seed.questionClassifications.map((c) => [c.id, c]));
+  const baseClassifications = (raw.questionClassifications?.length
+    ? raw.questionClassifications
+    : seed.questionClassifications
+  ).map((c) => {
+    const seedMatch = seedClsMap.get(c.id);
+    if (!seedMatch) return c;
+    return {
+      ...seedMatch,
+      ...c,
+      canonicalTopicId: c.canonicalTopicId ?? seedMatch.canonicalTopicId,
+      lastExamQuestionCount: c.lastExamQuestionCount ?? seedMatch.lastExamQuestionCount,
+      militaryAocpExamsPresent: c.militaryAocpExamsPresent ?? seedMatch.militaryAocpExamsPresent,
+      militaryAocpExamsTotal: c.militaryAocpExamsTotal ?? seedMatch.militaryAocpExamsTotal,
+      militaryAocpQuestionCount: c.militaryAocpQuestionCount ?? seedMatch.militaryAocpQuestionCount,
+      militaryAocpChanceLevel: c.militaryAocpChanceLevel ?? seedMatch.militaryAocpChanceLevel,
+      militaryExamsList: c.militaryExamsList ?? seedMatch.militaryExamsList,
+      isMilitaryAocpFocus: c.isMilitaryAocpFocus ?? seedMatch.isMilitaryAocpFocus,
+    };
+  });
+  const mergedClassifications = mergeById(baseClassifications, seed.questionClassifications);
+
   return {
     ...seed,
     ...raw,
@@ -922,11 +960,14 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
       model: raw.aiSettings?.model || "gemini-2.5-flash",
     },
     aiChatHistory: Array.isArray(raw.aiChatHistory) ? raw.aiChatHistory : [],
-    canonicalSubjects: raw.canonicalSubjects?.length ? raw.canonicalSubjects : seed.canonicalSubjects,
-    canonicalTopics: raw.canonicalTopics?.length ? raw.canonicalTopics : seed.canonicalTopics,
-    canonicalSubtopics: raw.canonicalSubtopics?.length ? raw.canonicalSubtopics : seed.canonicalSubtopics,
-    editalEquivalences: raw.editalEquivalences?.length ? raw.editalEquivalences : seed.editalEquivalences,
+    canonicalSubjects: mergedCanonicalSubjects,
+    canonicalTopics: mergedCanonicalTopics,
+    canonicalSubtopics: mergedCanonicalSubtopics,
+    editalEquivalences: mergedEquivalences,
     subjects: mergedSubjects,
+    topics: mergedTopics,
+    exams: mergedExams,
+    questionClassifications: mergedClassifications,
     questions: enrichedQuestions,
     userAnswers: migratedAnswers,
     studySessions: migratedSessions,
