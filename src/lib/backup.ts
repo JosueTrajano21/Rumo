@@ -365,15 +365,36 @@ export async function parseAndRestoreBackup(
     answersAdded += 1;
   }
 
-  // Questões deduplicadas por ID e código
-  const existingQIds = new Set(currentDb.questions.map((q) => q.id));
-  const existingQCodes = new Set(currentDb.questions.map((q) => q.code));
+  // Questões deduplicadas por ID e código, preservando favoritos, revisões e validações
   const mergedQuestions = [...currentDb.questions];
+  const questionIndexById = new Map<string, number>();
+  const questionIndexByCode = new Map<string, number>();
+  mergedQuestions.forEach((q, idx) => {
+    questionIndexById.set(q.id, idx);
+    questionIndexByCode.set(q.code, idx);
+  });
   let questionsAdded = 0;
   for (const q of incomingData.questions) {
-    if (existingQIds.has(q.id) || existingQCodes.has(q.code)) continue;
-    existingQIds.add(q.id);
-    existingQCodes.add(q.code);
+    const existingIdx = questionIndexById.get(q.id) ?? questionIndexByCode.get(q.code);
+    if (existingIdx !== undefined) {
+      const cur = mergedQuestions[existingIdx];
+      const useIncomingValidation =
+        (q.answerKey?.changeHistory?.length ?? 0) > (cur.answerKey?.changeHistory?.length ?? 0);
+      mergedQuestions[existingIdx] = {
+        ...cur,
+        isFavorite: Boolean(cur.isFavorite || q.isFavorite),
+        markedForReview: Boolean(cur.markedForReview || q.markedForReview),
+        ...(useIncomingValidation
+          ? {
+              validationStatus: q.validationStatus,
+              answerKey: q.answerKey,
+            }
+          : {}),
+      };
+      continue;
+    }
+    questionIndexById.set(q.id, mergedQuestions.length);
+    questionIndexByCode.set(q.code, mergedQuestions.length);
     mergedQuestions.push(q);
     questionsAdded += 1;
   }

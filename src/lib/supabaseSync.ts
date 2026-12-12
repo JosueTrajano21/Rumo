@@ -31,6 +31,34 @@ export function bindDatabaseToUserId(
 /**
  * Mantém a tabela relacional public.users sincronizada com o perfil da usuária autenticada (id = auth.uid()).
  */
+export async function fetchUserProfileFromDb(
+  client: SupabaseClient,
+  userId: string
+): Promise<Partial<UserProfile> | null> {
+  const { data, error } = await client
+    .from("users")
+    .select("email, full_name, display_name, daily_hours_goal, daily_questions_goal, avatar_initials, bio")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  const patch: Partial<UserProfile> = {};
+  if (typeof data.email === "string" && data.email.trim()) patch.email = data.email;
+  if (typeof data.full_name === "string" && data.full_name.trim()) patch.fullName = data.full_name;
+  if (typeof data.display_name === "string" && data.display_name.trim()) {
+    patch.displayName = data.display_name;
+  }
+  if (data.daily_hours_goal != null) patch.dailyHoursGoal = Number(data.daily_hours_goal);
+  if (data.daily_questions_goal != null) {
+    patch.dailyQuestionsGoal = Number(data.daily_questions_goal);
+  }
+  if (typeof data.avatar_initials === "string" && data.avatar_initials.trim()) {
+    patch.avatarInitials = data.avatar_initials;
+  }
+  if (typeof data.bio === "string" && data.bio.trim()) patch.bio = data.bio;
+  return patch;
+}
+
 export async function syncUserProfileToDb(
   client: SupabaseClient,
   userId: string,

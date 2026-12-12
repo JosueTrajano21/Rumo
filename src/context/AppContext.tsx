@@ -42,6 +42,7 @@ import {
   CloudUsageMetrics,
   fetchAiUsageSummary,
   fetchCloudWorkspace,
+  fetchUserProfileFromDb,
   saveCloudWorkspace,
   syncUserProfileToDb,
   verifyAuthorizedAccount,
@@ -280,6 +281,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     async function bootstrap() {
       let localDb = createSeedDatabase();
+      let hadLocalStorage = false;
       try {
         const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
         const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -287,6 +289,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const parsed = JSON.parse(saved) as Partial<AppDatabase>;
           if (parsed && Array.isArray(parsed.contests)) {
             localDb = migrateDatabaseToV2(parsed);
+            hadLocalStorage = true;
           }
         }
         if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
@@ -314,8 +317,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
           if (check.authorized) {
             authUserIdRef.current = session.user.id;
-            localDb = bindDatabaseToUserId(localDb, session.user.id, session.user.email ?? "");
+            const remoteProfile = await fetchUserProfileFromDb(client, session.user.id);
+            localDb = bindDatabaseToUserId(
+              {
+                ...localDb,
+                user: {
+                  ...localDb.user,
+                  ...(remoteProfile ?? {}),
+                },
+              },
+              session.user.id,
+              session.user.email ?? ""
+            );
             localDb.isAuthenticated = true;
+
+            // Se chegou pela raiz com link de convite, primeiro acesso ou recuperação, direciona para /redefinir-senha/
+            if (typeof window !== "undefined") {
+              const hash = window.location.hash;
+              const isResetRoute = window.location.pathname.replace(/\/$/, "") === "/redefinir-senha";
+              if (
+                !isResetRoute &&
+                (hash.includes("type=recovery") ||
+                  hash.includes("type=invite") ||
+                  hash.includes("type=signup") ||
+                  hash.includes("type=magiclink"))
+              ) {
+                window.location.replace(`/redefinir-senha/${hash}`);
+                return;
+              }
+            }
 
             // Sincroniza perfil relacional em public.users (id = auth.uid())
             void syncUserProfileToDb(
@@ -326,7 +356,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               localDb.themeMode
             );
 
-            // Sincroniza estado da nuvem sem descartar histórico local (merge idempotente)
+            // Sincroniza estado da nuvem sem descartar histórico local (replace se dispositivo novo; merge idempotente se houver cache local)
             const cloudRes = await fetchCloudWorkspace(client, session.user.id);
             if (cloudRes.found && cloudRes.data) {
               const cloudEnvelopeJson = JSON.stringify({
@@ -334,7 +364,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 ...cloudRes.data,
                 user: { ...localDb.user, ...cloudRes.data.preferences },
               });
-              const merged = await parseAndRestoreBackup(cloudEnvelopeJson, localDb, "merge");
+              const merged = await parseAndRestoreBackup(
+                cloudEnvelopeJson,
+                localDb,
+                hadLocalStorage ? "merge" : "replace"
+              );
               if (merged.ok) {
                 localDb = bindDatabaseToUserId(
                   { ...merged.nextDb, isAuthenticated: true },
@@ -346,9 +380,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 setLastSyncedAt(cloudRes.updatedAt ?? null);
                 setCloudSyncStatus("synced");
               }
+              skipNextCloudSaveRef.current = true;
             } else if (cloudRes.error && active) {
               setCloudSyncError(cloudRes.error);
               setCloudSyncStatus("error");
+              skipNextCloudSaveRef.current = true;
+            } else {
+              // Primeiro acesso autenticado sem snapshot na nuvem: agenda sync inicial automático
+              skipNextCloudSaveRef.current = false;
             }
 
             const usage = await fetchAiUsageSummary(client, session.user.id);
@@ -360,7 +399,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (active) {
-        skipNextCloudSaveRef.current = true;
+        if (!localDb.isAuthenticated) {
+          skipNextCloudSaveRef.current = true;
+        }
         setDb(localDb);
         setHydrated(true);
       }
@@ -370,6 +411,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const client = getSupabaseClient();
     const sub = client?.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY" && typeof window !== "undefined") {
+        const isResetRoute = window.location.pathname.replace(/\/$/, "") === "/redefinir-senha";
+        if (!isResetRoute) {
+          window.location.assign("/redefinir-senha/");
+        }
+      }
       if (event === "SIGNED_OUT") {
         authUserIdRef.current = null;
         setDb((prev) => ({ ...prev, isAuthenticated: false }));
@@ -530,10 +577,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     authUserIdRef.current = data.user.id;
-    const cloudRes = await fetchCloudWorkspace(client, data.user.id);
+    const [cloudRes, remoteProfile] = await Promise.all([
+      fetchCloudWorkspace(client, data.user.id),
+      fetchUserProfileFromDb(client, data.user.id),
+    ]);
 
     setDb((prev) => {
-      const bound = bindDatabaseToUserId(prev, data.user!.id, data.user!.email ?? cleanEmail);
+      const bound = bindDatabaseToUserId(
+        {
+          ...prev,
+          user: {
+            ...prev.user,
+            ...(remoteProfile ?? {}),
+          },
+        },
+        data.user!.id,
+        data.user!.email ?? cleanEmail
+      );
       void syncUserProfileToDb(
         client,
         data.user!.id,
@@ -548,8 +608,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (cloudRes.found && cloudRes.data) {
+      const hadLocalCache =
+        typeof window !== "undefined" && Boolean(window.localStorage.getItem(STORAGE_KEY));
       setDb((prev) => {
-        // Mescla cloud mantendo histórico local sem duplicar
+        // Mescla cloud mantendo histórico local sem duplicar (ou aplica nuvem integralmente em dispositivo limpo)
         const mergedTarget = { ...prev };
         void parseAndRestoreBackup(
           JSON.stringify({
@@ -558,7 +620,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             user: { ...prev.user, ...cloudRes.data?.preferences },
           }),
           prev,
-          "merge"
+          hadLocalCache ? "merge" : "replace"
         ).then((res) => {
           if (res.ok) {
             skipNextCloudSaveRef.current = true;
