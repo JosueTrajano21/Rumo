@@ -6,17 +6,24 @@ import {
   Database,
   Download,
   Lock,
+  Monitor,
+  Moon,
   RotateCcw,
   Save,
   ShieldCheck,
+  Sun,
   Upload,
   User,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { ThemeMode } from "@/types/domain";
 
 export default function PerfilPage() {
   const {
     db,
+    themeMode,
+    resolvedTheme,
+    setThemeMode,
     updateProfile,
     updatePassword,
     exportBackupJson,
@@ -109,9 +116,80 @@ export default function PerfilPage() {
           Perfil da Candidata & Proteção de Dados
         </h1>
         <p className="text-sm text-slate-500">
-          Gerencie suas informações pessoais, credenciais de acesso e cópias de segurança do seu histórico.
+          Gerencie suas informações pessoais, preferência de tema, credenciais de acesso e cópias de segurança do seu histórico.
         </p>
       </div>
+
+      {/* Preferência de Tema (Seção 5) */}
+      <section className="rounded-2xl bg-white dark:bg-slate-900 p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
+            <Sun className="h-4 w-4 text-amber-500" />
+            Aparência e Tema (Modo Claro, Escuro e Automático)
+          </div>
+          <span className="text-xs font-semibold text-slate-500">
+            Ativo agora: <strong>{resolvedTheme === "dark" ? "Escuro" : "Claro"}</strong>
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {(
+            [
+              {
+                id: "light" as ThemeMode,
+                title: "Modo Claro",
+                desc: "Fundo luminoso com alto contraste para leitura diurna.",
+                icon: Sun,
+              },
+              {
+                id: "dark" as ThemeMode,
+                title: "Modo Escuro",
+                desc: "Conforto visual em sessões noturnas, adaptado a gráficos e tabelas.",
+                icon: Moon,
+              },
+              {
+                id: "system" as ThemeMode,
+                title: "Automático (Sistema)",
+                desc: "Acompanha automaticamente a preferência do sistema operacional.",
+                icon: Monitor,
+              },
+            ]
+          ).map((opt) => {
+            const Icon = opt.icon;
+            const selected = themeMode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setThemeMode(opt.id)}
+                className={`rounded-xl p-4 text-left border transition cursor-pointer ${
+                  selected
+                    ? "border-blue-600 bg-blue-50/70 dark:bg-blue-950/50 ring-1 ring-blue-500/30"
+                    : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/50 hover:border-blue-300"
+                }`}
+              >
+                <div className="flex items-center justify-between mb-1.5">
+                  <Icon
+                    className={`h-4 w-4 ${
+                      selected ? "text-blue-700 dark:text-blue-300" : "text-slate-500"
+                    }`}
+                  />
+                  {selected && (
+                    <span className="rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      Selecionado
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  {opt.title}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                  {opt.desc}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Dados do Perfil */}
       <form

@@ -31,6 +31,13 @@ Plataforma web pessoal de preparação para concursos públicos, centrada no con
 - **RF15:** Pontuação pessoal, patentes CFO/QOPM e recordes pessoais, sem competição fictícia (`/evolucao`).
 - **RF16:** Área administrativa para importar provas PDF, cadastrar questões manualmente, validar gabaritos e manter histórico de anulações/alterações (`/admin-provas`).
 
+## Evoluções da Versão 2.0
+
+- **Equivalência Inteligente entre Concursos (`/conteudos`):** taxonomia centralizada de disciplinas, assuntos e subassuntos com associação de nomenclaturas distintas entre editais, revisão manual e sugestões assistidas por IA aguardando validação. Contabilização global real sem duplicar horas ou questões, refletindo o progresso em cada concurso contemplado (ex.: *Teoria da Pena* em PMPE Oficial, PCPE, PPPE e OAB/PE; *Dosimetria da pena* somente em PMPE Oficial e OAB/PE).
+- **Controle Granular por Assunto e Subassunto (`/conteudos` e `/desempenho`):** expansão Disciplina → Assunto → Subassunto com horas, questões, acertos, erros, aproveitamento, última data, revisões, concursos vinculados e status (`Não iniciado`, `Em andamento`, `Estudado`, `Necessita revisão`).
+- **Banco Instituto AOCP Multi-concursos (`/questoes`):** modo dedicado ao edital atual da PMPE Oficial cruzando questões da banca AOCP de diversos concursos e anos, filtros completos (banca, concurso de origem, cargo, ano, disciplina, assunto, subassunto e procedência) e painel de estatísticas da banca AOCP com distinção transparente entre provas oficiais importadas e itens modelo gerados por IA.
+- **Modo Claro, Modo Escuro e Automático:** alternância persistente no topo e em `/perfil`, sem flash na recarga e adaptado a páginas, gráficos Recharts, tabelas, formulários e menus.
+
 ## Desenvolvimento Local
 
 ```bash

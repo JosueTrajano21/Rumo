@@ -120,14 +120,24 @@ export default function AdminProvasPage() {
   function publishDraft(draft: ParsedDraftQuestion) {
     const board = db.examBoards.find((b) => b.id === examBoardId);
     const posId = db.positions.find((p) => p.contestId === db.activeContestId)?.id ?? "pos-qopm";
+    const subObj = db.subjects.find((s) => s.id === draft.suggestedSubjectId);
+    const matchedCanonTopic = db.canonicalTopics.find(
+      (t) =>
+        t.canonicalSubjectId === subObj?.canonicalSubjectId &&
+        draft.suggestedTopic.toLowerCase().includes(t.name.toLowerCase().slice(0, 10))
+    );
     addQuestion({
       code: `IMP-${examYear}-${Math.floor(100 + Math.random() * 900)}`,
       contestId: db.activeContestId,
       positionId: posId,
       examBoardId,
       subjectId: draft.suggestedSubjectId,
+      canonicalSubjectId: subObj?.canonicalSubjectId,
+      canonicalTopicId: matchedCanonTopic?.id,
       topicId: "top-custom",
-      topicName: draft.suggestedTopic,
+      topicName: matchedCanonTopic?.name ?? draft.suggestedTopic,
+      originContestName: examTitle.trim() || activeContest.shortName,
+      originPositionName: "Cargo oficial da prova importada",
       year: Number(examYear) || 2025,
       difficulty: "media",
       statement: draft.statement,
@@ -135,22 +145,22 @@ export default function AdminProvasPage() {
       answerKey: {
         questionId: "",
         correctLetter: draft.detectedCorrectLetter,
-        explanation: "Gabarito validado manualmente na importação da prova pela candidata.",
+        explanation: "Gabarito oficial conferido e validado na importação da prova pela candidata.",
         validatedBy: `${sourceName} (${board?.shortName ?? "Oficial"})`,
-        provenance: "user_reviewed",
+        provenance: "official",
         isAnnulled: false,
         changeHistory: [],
         updatedAt: new Date().toISOString(),
       },
-      originLabel: `${activeContest.shortName} · ${board?.shortName ?? "Banca"} · ${examYear}`,
+      originLabel: `${examTitle.trim() || activeContest.shortName} · ${board?.shortName ?? "Banca"} · ${examYear}`,
       validationStatus: "validated",
-      provenance: "user_reviewed",
+      provenance: "official",
       reviewRecommendation: "Revisar dispositivos legais vinculados ao tema desta questão.",
       isFavorite: false,
       markedForReview: false,
     });
     setDrafts((prev) => prev.filter((d) => d.tempId !== draft.tempId));
-    setImportMsg("Questão validada e publicada com sucesso no Banco de Questões!");
+    setImportMsg("Questão oficial validada e publicada com sucesso no Banco de Questões!");
   }
 
   function handleRegisterExam() {

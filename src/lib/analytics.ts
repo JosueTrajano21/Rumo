@@ -1,5 +1,10 @@
 import { AppDatabase, StudyGoal, Subject } from "@/types/domain";
 import { addDaysYmd, formatBrShortDate, getLastNDaysYmd, isWithinLastDays, toYmd } from "./dateUtils";
+import {
+  getAnswersForContest,
+  getSessionsForContest,
+  resolveContestSubjectId,
+} from "./equivalence";
 
 export interface SubjectPerformance {
   subjectId: string;
@@ -11,7 +16,7 @@ export interface SubjectPerformance {
   questionsSolved: number;
   correctCount: number;
   wrongCount: number;
-  accuracy: number | null; // null quando ainda não há questões
+  accuracy: number | null;
   pendingErrors: number;
 }
 
@@ -56,13 +61,19 @@ const RANKS = [
   { minXp: 5500, title: "Capitão QOPM — Excelência" },
 ];
 
-export function computeContestMetrics(db: AppDatabase, contestId: string, periodDays: number | "all" = "all") {
+export function computeContestMetrics(
+  db: AppDatabase,
+  contestId: string,
+  periodDays: number | "all" = "all"
+) {
   const subjects = db.subjects
     .filter((s) => s.contestId === contestId)
     .sort((a, b) => a.orderIndex - b.orderIndex);
 
-  const answersAll = db.userAnswers.filter((a) => a.contestId === contestId);
-  const sessionsAll = db.studySessions.filter((s) => s.contestId === contestId);
+  // Usa o motor de equivalência para refletir estudos equivalentes feitos em outros concursos,
+  // sem duplicar sessões ou respostas dentro deste concurso!
+  const answersAll = getAnswersForContest(db, contestId);
+  const sessionsAll = getSessionsForContest(db, contestId);
   const calendarAll = db.studyCalendar.filter((c) => c.contestId === contestId);
   const errorsAll = db.errorRecords.filter((e) => e.contestId === contestId);
   const reviewsAll = db.reviewRecords.filter((r) => r.contestId === contestId);
@@ -81,8 +92,6 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
       ? calendarAll
       : calendarAll.filter((c) => isWithinLastDays(c.scheduledDate, periodDays));
 
-  // Unifica questões resolvidas nas sessões registradas + banco de questões
-  // Evita contagem dupla: considera maior valor por disciplina/dia ou soma real das sessões + banco quando não há sessão
   const totalSessionQuestions = sessions.reduce((acc, s) => acc + s.questionsSolved, 0);
   const totalSessionCorrect = sessions.reduce((acc, s) => acc + s.questionsCorrect, 0);
   const bankQuestions = answers.length;
@@ -96,7 +105,7 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
   const totalMinutes = sessions.reduce((acc, s) => acc + s.durationMinutes, 0);
   const totalHours = Number((totalMinutes / 60).toFixed(1));
 
-  // Dias estudados e sequências (streaks) considerando todas as datas de atividade
+  // Dias estudados e sequências (streaks)
   const activeDatesSet = new Set<string>();
   sessionsAll.forEach((s) => activeDatesSet.add(s.sessionDate.slice(0, 10)));
   answersAll.forEach((a) => activeDatesSet.add(a.answeredAt.slice(0, 10)));
@@ -104,7 +113,6 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
 
   const totalStudyDays = activeDatesSorted.length;
 
-  // Sequência atual (até hoje ou ontem)
   const today = toYmd();
   const yesterday = addDaysYmd(today, -1);
   let currentStreak = 0;
@@ -114,7 +122,6 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
     cursor = addDaysYmd(cursor, -1);
   }
 
-  // Maior sequência pessoal (recorde RF15)
   let bestStreak = 0;
   let running = 0;
   for (let i = 0; i < activeDatesSorted.length; i++) {
@@ -127,14 +134,19 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
     if (running > bestStreak) bestStreak = running;
   }
 
-  // Progresso de metas (RF09)
   const goalsWithProgress = goalsAll.map((goal) => computeGoalProgress(goal, db));
   const completedGoalsCount = goalsWithProgress.filter((g) => g.progressPercent >= 100).length;
 
-  // Desempenho por disciplina (cores consistentes RF08)
+  // Desempenho por disciplina (mapeia também sessões/respostas equivalentes via canonicalSubjectId!)
   const bySubject: SubjectPerformance[] = subjects.map((sub: Subject) => {
-    const subSessions = sessions.filter((s) => s.subjectId === sub.id);
-    const subAnswers = answers.filter((a) => a.subjectId === sub.id);
+    const subSessions = sessions.filter(
+      (s) =>
+        resolveContestSubjectId(db, contestId, s.canonicalSubjectId, s.subjectId) === sub.id
+    );
+    const subAnswers = answers.filter(
+      (a) =>
+        resolveContestSubjectId(db, contestId, a.canonicalSubjectId, a.subjectId) === sub.id
+    );
     const subMinutes = subSessions.reduce((acc, s) => acc + s.durationMinutes, 0);
     const qSolved =
       subSessions.reduce((acc, s) => acc + s.questionsSolved, 0) + subAnswers.length;
@@ -159,7 +171,6 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
     };
   });
 
-  // Evolução semanal (últimos 7 dias) e mensal (últimos 30 dias agrupados em 5 blocos de 6 dias ou diários)
   const last7Days = getLastNDaysYmd(7);
   const weeklyEvolution: EvolutionPoint[] = last7Days.map((ymd) => {
     const daySessions = sessionsAll.filter((s) => s.sessionDate.slice(0, 10) === ymd);
@@ -200,7 +211,6 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
     };
   });
 
-  // Comparação Planejado vs Realizado (últimos 7 dias)
   const plannedVsActual: PlannedVsActualPoint[] = last7Days.map((ymd) => {
     const dayCal = calendar.filter((c) => c.scheduledDate === ymd);
     const daySess = sessionsAll.filter((s) => s.sessionDate.slice(0, 10) === ymd);
@@ -212,8 +222,7 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
       dayCal.reduce((acc, c) => acc + c.actualMinutes, 0)
     );
     const plannedQ = dayCal.reduce((acc, c) => acc + c.plannedQuestions, 0);
-    const actualQ =
-      daySess.reduce((acc, s) => acc + s.questionsSolved, 0) + dayAns.length;
+    const actualQ = daySess.reduce((acc, s) => acc + s.questionsSolved, 0) + dayAns.length;
 
     return {
       label: formatBrShortDate(ymd),
@@ -224,7 +233,6 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
     };
   });
 
-  // Pontuação Pessoal (RF15 — sem competição fictícia!)
   const reviewsCompleted = reviewsAll.filter((r) => r.status === "concluida").length;
   const xp =
     totalQuestions * 4 +
@@ -245,7 +253,6 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
     ? Math.min(100, Math.round(((xp - currentRank.minXp) / (nextRank.minXp - currentRank.minXp)) * 100))
     : 100;
 
-  // Recordes pessoais diários
   const questionsByDay = new Map<string, number>();
   const minutesByDay = new Map<string, number>();
   sessionsAll.forEach((s) => {
@@ -306,17 +313,19 @@ export function computeContestMetrics(db: AppDatabase, contestId: string, period
 
 export function computeGoalProgress(goal: StudyGoal, db: AppDatabase) {
   const days = goal.period === "diaria" ? 1 : goal.period === "semanal" ? 7 : 30;
-  const sessions = db.studySessions.filter(
+  const sessions = getSessionsForContest(db, goal.contestId).filter(
     (s) =>
-      s.contestId === goal.contestId &&
       isWithinLastDays(s.sessionDate, days) &&
-      (!goal.subjectId || s.subjectId === goal.subjectId)
+      (!goal.subjectId ||
+        resolveContestSubjectId(db, goal.contestId, s.canonicalSubjectId, s.subjectId) ===
+          goal.subjectId)
   );
-  const answers = db.userAnswers.filter(
+  const answers = getAnswersForContest(db, goal.contestId).filter(
     (a) =>
-      a.contestId === goal.contestId &&
       isWithinLastDays(a.answeredAt, days) &&
-      (!goal.subjectId || a.subjectId === goal.subjectId)
+      (!goal.subjectId ||
+        resolveContestSubjectId(db, goal.contestId, a.canonicalSubjectId, a.subjectId) ===
+          goal.subjectId)
   );
   const reviews = db.reviewRecords.filter(
     (r) =>

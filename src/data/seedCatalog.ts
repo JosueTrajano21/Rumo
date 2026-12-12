@@ -136,37 +136,51 @@ export const SEED_POSITIONS: Position[] = [
  */
 export const SEED_SUBJECTS: Subject[] = [
   // PMPE Oficial Combatente (QOPM)
-  { id: "sub-qopm-const", contestId: "contest-pmpe-qopm", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 2, orderIndex: 1 },
-  { id: "sub-qopm-adm", contestId: "contest-pmpe-qopm", name: "Direito Administrativo", shortName: "Dir. Adm.", color: "#0F766E", weight: 2, orderIndex: 2 },
-  { id: "sub-qopm-penal", contestId: "contest-pmpe-qopm", name: "Direito Penal", shortName: "Dir. Penal", color: "#B91C1C", weight: 2, orderIndex: 3 },
-  { id: "sub-qopm-procpenal", contestId: "contest-pmpe-qopm", name: "Direito Processual Penal", shortName: "Proc. Penal", color: "#7C3AED", weight: 2, orderIndex: 4 },
-  { id: "sub-qopm-penalmil", contestId: "contest-pmpe-qopm", name: "Direito Penal Militar e PPM", shortName: "Penal Militar", color: "#B45309", weight: 2, orderIndex: 5 },
-  { id: "sub-qopm-legext", contestId: "contest-pmpe-qopm", name: "Legislação Extravagante e PMPE", shortName: "Leg. Extrav./PMPE", color: "#0369A1", weight: 2, orderIndex: 6 },
-  { id: "sub-qopm-port", contestId: "contest-pmpe-qopm", name: "Língua Portuguesa", shortName: "Português", color: "#059669", weight: 1, orderIndex: 7 },
-  { id: "sub-qopm-rlm", contestId: "contest-pmpe-qopm", name: "Raciocínio Lógico e Estatística", shortName: "RLM / Estat.", color: "#DB2777", weight: 1, orderIndex: 8 },
-  { id: "sub-qopm-dh", contestId: "contest-pmpe-qopm", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", weight: 1, orderIndex: 9 },
+  { id: "sub-qopm-const", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-const", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 2, orderIndex: 1 },
+  { id: "sub-qopm-adm", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-adm", name: "Direito Administrativo", shortName: "Dir. Adm.", color: "#0F766E", weight: 2, orderIndex: 2 },
+  { id: "sub-qopm-penal", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-penal", name: "Direito Penal", shortName: "Dir. Penal", color: "#B91C1C", weight: 2, orderIndex: 3 },
+  { id: "sub-qopm-procpenal", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-procpenal", name: "Direito Processual Penal", shortName: "Proc. Penal", color: "#7C3AED", weight: 2, orderIndex: 4 },
+  { id: "sub-qopm-penalmil", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-penalmil", name: "Direito Penal Militar e PPM", shortName: "Penal Militar", color: "#B45309", weight: 2, orderIndex: 5 },
+  { id: "sub-qopm-legext", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-legext", name: "Legislação Extravagante e PMPE", shortName: "Leg. Extrav./PMPE", color: "#0369A1", weight: 2, orderIndex: 6 },
+  { id: "sub-qopm-port", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-port", name: "Língua Portuguesa", shortName: "Português", color: "#059669", weight: 1, orderIndex: 7 },
+  { id: "sub-qopm-rlm", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-rlm", name: "Raciocínio Lógico e Estatística", shortName: "RLM / Estat.", color: "#DB2777", weight: 1, orderIndex: 8 },
+  { id: "sub-qopm-dh", contestId: "contest-pmpe-qopm", canonicalSubjectId: "csub-dh", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", weight: 1, orderIndex: 9 },
 
   // PMPE Soldado
-  { id: "sub-sd-port", contestId: "contest-pmpe-sd", name: "Língua Portuguesa", shortName: "Português", color: "#059669", weight: 1, orderIndex: 1 },
-  { id: "sub-sd-histpe", contestId: "contest-pmpe-sd", name: "História de Pernambuco", shortName: "Hist. PE", color: "#EA580C", weight: 1, orderIndex: 2 },
-  { id: "sub-sd-rlm", contestId: "contest-pmpe-sd", name: "Raciocínio Lógico", shortName: "RLM", color: "#DB2777", weight: 1, orderIndex: 3 },
-  { id: "sub-sd-const", contestId: "contest-pmpe-sd", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 1, orderIndex: 4 },
+  { id: "sub-sd-port", contestId: "contest-pmpe-sd", canonicalSubjectId: "csub-port", name: "Língua Portuguesa", shortName: "Português", color: "#059669", weight: 1, orderIndex: 1 },
+  { id: "sub-sd-histpe", contestId: "contest-pmpe-sd", canonicalSubjectId: "csub-histpe", name: "História de Pernambuco", shortName: "Hist. PE", color: "#EA580C", weight: 1, orderIndex: 2 },
+  { id: "sub-sd-rlm", contestId: "contest-pmpe-sd", canonicalSubjectId: "csub-rlm", name: "Raciocínio Lógico", shortName: "RLM", color: "#DB2777", weight: 1, orderIndex: 3 },
+  { id: "sub-sd-const", contestId: "contest-pmpe-sd", canonicalSubjectId: "csub-const", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 1, orderIndex: 4 },
+  { id: "sub-sd-legext", contestId: "contest-pmpe-sd", canonicalSubjectId: "csub-legext", name: "Legislação PMPE", shortName: "Leg. PMPE", color: "#0369A1", weight: 1, orderIndex: 5 },
+  { id: "sub-sd-dh", contestId: "contest-pmpe-sd", canonicalSubjectId: "csub-dh", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", weight: 1, orderIndex: 6 },
 
   // PCPE
-  { id: "sub-pcpe-penal", contestId: "contest-pcpe", name: "Direito Penal", shortName: "Dir. Penal", color: "#B91C1C", weight: 2, orderIndex: 1 },
-  { id: "sub-pcpe-procpenal", contestId: "contest-pcpe", name: "Direito Processual Penal", shortName: "Proc. Penal", color: "#7C3AED", weight: 2, orderIndex: 2 },
-  { id: "sub-pcpe-const", contestId: "contest-pcpe", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 1, orderIndex: 3 },
-  { id: "sub-pcpe-adm", contestId: "contest-pcpe", name: "Direito Administrativo", shortName: "Dir. Adm.", color: "#0F766E", weight: 1, orderIndex: 4 },
+  { id: "sub-pcpe-penal", contestId: "contest-pcpe", canonicalSubjectId: "csub-penal", name: "Direito Penal", shortName: "Dir. Penal", color: "#B91C1C", weight: 2, orderIndex: 1 },
+  { id: "sub-pcpe-procpenal", contestId: "contest-pcpe", canonicalSubjectId: "csub-procpenal", name: "Direito Processual Penal", shortName: "Proc. Penal", color: "#7C3AED", weight: 2, orderIndex: 2 },
+  { id: "sub-pcpe-const", contestId: "contest-pcpe", canonicalSubjectId: "csub-const", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 1, orderIndex: 3 },
+  { id: "sub-pcpe-adm", contestId: "contest-pcpe", canonicalSubjectId: "csub-adm", name: "Direito Administrativo", shortName: "Dir. Adm.", color: "#0F766E", weight: 1, orderIndex: 4 },
+  { id: "sub-pcpe-legext", contestId: "contest-pcpe", canonicalSubjectId: "csub-legext", name: "Legislação Extravagante", shortName: "Leg. Extrav.", color: "#0369A1", weight: 1, orderIndex: 5 },
+  { id: "sub-pcpe-port", contestId: "contest-pcpe", canonicalSubjectId: "csub-port", name: "Língua Portuguesa", shortName: "Português", color: "#059669", weight: 1, orderIndex: 6 },
+  { id: "sub-pcpe-rlm", contestId: "contest-pcpe", canonicalSubjectId: "csub-rlm", name: "Raciocínio Lógico", shortName: "RLM", color: "#DB2777", weight: 1, orderIndex: 7 },
+  { id: "sub-pcpe-dh", contestId: "contest-pcpe", canonicalSubjectId: "csub-dh", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", weight: 1, orderIndex: 8 },
 
   // PPPE
-  { id: "sub-pppe-lep", contestId: "contest-pppe", name: "Lei de Execução Penal (LEP)", shortName: "LEP", color: "#0369A1", weight: 2, orderIndex: 1 },
-  { id: "sub-pppe-dh", contestId: "contest-pppe", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", weight: 2, orderIndex: 2 },
-  { id: "sub-pppe-penal", contestId: "contest-pppe", name: "Direito Penal", shortName: "Dir. Penal", color: "#B91C1C", weight: 1, orderIndex: 3 },
+  { id: "sub-pppe-lep", contestId: "contest-pppe", canonicalSubjectId: "csub-lep", name: "Lei de Execução Penal (LEP)", shortName: "LEP", color: "#0284C7", weight: 2, orderIndex: 1 },
+  { id: "sub-pppe-dh", contestId: "contest-pppe", canonicalSubjectId: "csub-dh", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", weight: 2, orderIndex: 2 },
+  { id: "sub-pppe-penal", contestId: "contest-pppe", canonicalSubjectId: "csub-penal", name: "Direito Penal", shortName: "Dir. Penal", color: "#B91C1C", weight: 1, orderIndex: 3 },
+  { id: "sub-pppe-procpenal", contestId: "contest-pppe", canonicalSubjectId: "csub-procpenal", name: "Direito Processual Penal", shortName: "Proc. Penal", color: "#7C3AED", weight: 1, orderIndex: 4 },
+  { id: "sub-pppe-const", contestId: "contest-pppe", canonicalSubjectId: "csub-const", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 1, orderIndex: 5 },
+  { id: "sub-pppe-legext", contestId: "contest-pppe", canonicalSubjectId: "csub-legext", name: "Legislação Extravagante", shortName: "Leg. Extrav.", color: "#0369A1", weight: 1, orderIndex: 6 },
+  { id: "sub-pppe-port", contestId: "contest-pppe", canonicalSubjectId: "csub-port", name: "Língua Portuguesa", shortName: "Português", color: "#059669", weight: 1, orderIndex: 7 },
 
   // OAB/PE
-  { id: "sub-oab-etica", contestId: "contest-oab-pe", name: "Ética e Estatuto da OAB", shortName: "Ética OAB", color: "#475569", weight: 2, orderIndex: 1 },
-  { id: "sub-oab-const", contestId: "contest-oab-pe", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 1, orderIndex: 2 },
-  { id: "sub-oab-penal", contestId: "contest-oab-pe", name: "Direito Penal", shortName: "Dir. Penal", color: "#B91C1C", weight: 1, orderIndex: 3 },
+  { id: "sub-oab-etica", contestId: "contest-oab-pe", canonicalSubjectId: "csub-etica", name: "Ética e Estatuto da OAB", shortName: "Ética OAB", color: "#475569", weight: 2, orderIndex: 1 },
+  { id: "sub-oab-const", contestId: "contest-oab-pe", canonicalSubjectId: "csub-const", name: "Direito Constitucional", shortName: "Dir. Const.", color: "#1D4ED8", weight: 1, orderIndex: 2 },
+  { id: "sub-oab-penal", contestId: "contest-oab-pe", canonicalSubjectId: "csub-penal", name: "Direito Penal", shortName: "Dir. Penal", color: "#B91C1C", weight: 1, orderIndex: 3 },
+  { id: "sub-oab-procpenal", contestId: "contest-oab-pe", canonicalSubjectId: "csub-procpenal", name: "Direito Processual Penal", shortName: "Proc. Penal", color: "#7C3AED", weight: 1, orderIndex: 4 },
+  { id: "sub-oab-adm", contestId: "contest-oab-pe", canonicalSubjectId: "csub-adm", name: "Direito Administrativo", shortName: "Dir. Adm.", color: "#0F766E", weight: 1, orderIndex: 5 },
+  { id: "sub-oab-dh", contestId: "contest-oab-pe", canonicalSubjectId: "csub-dh", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", weight: 1, orderIndex: 6 },
+  { id: "sub-oab-lep", contestId: "contest-oab-pe", canonicalSubjectId: "csub-lep", name: "Execução Penal (LEP)", shortName: "LEP", color: "#0284C7", weight: 1, orderIndex: 7 },
 ];
 
 export const SEED_TOPICS: Topic[] = [

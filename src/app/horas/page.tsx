@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import {
   CheckCircle2,
   Clock,
+  GitBranch,
   Pause,
   Play,
   PlusCircle,
@@ -14,6 +15,11 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { formatBrDate, formatMinutesToHours, formatSecondsClock, toYmd } from "@/lib/dateUtils";
+import {
+  computeGlobalAccounting,
+  getContestsForCanonicalContent,
+  getSessionsForContest,
+} from "@/lib/equivalence";
 
 export default function HorasPage() {
   const {
@@ -34,6 +40,12 @@ export default function HorasPage() {
   const [timerSubjectId, setTimerSubjectId] = useState(
     db.timer.subjectId || activeSubjects[0]?.id || ""
   );
+  const [timerCanonicalTopicId, setTimerCanonicalTopicId] = useState(
+    db.timer.canonicalTopicId || ""
+  );
+  const [timerCanonicalSubtopicId, setTimerCanonicalSubtopicId] = useState(
+    db.timer.canonicalSubtopicId || ""
+  );
   const [timerTopic, setTimerTopic] = useState(db.timer.topicName || "Lei seca e questões dirigidas");
   const [timerQuestions, setTimerQuestions] = useState("0");
   const [timerCorrect, setTimerCorrect] = useState("0");
@@ -42,6 +54,8 @@ export default function HorasPage() {
 
   // Registro manual
   const [manualSubjectId, setManualSubjectId] = useState(activeSubjects[0]?.id || "");
+  const [manualCanonicalTopicId, setManualCanonicalTopicId] = useState("");
+  const [manualCanonicalSubtopicId, setManualCanonicalSubtopicId] = useState("");
   const [manualTopic, setManualTopic] = useState("");
   const [manualDate, setManualDate] = useState(toYmd());
   const [manualHours, setManualHours] = useState("1");
@@ -59,18 +73,52 @@ export default function HorasPage() {
     ? manualSubjectId
     : activeSubjects[0]?.id ?? "";
 
-  const contestSessions = useMemo(
-    () =>
-      db.studySessions
-        .filter((s) => s.contestId === db.activeContestId)
-        .sort((a, b) => b.sessionDate.localeCompare(a.sessionDate) || b.createdAt.localeCompare(a.createdAt)),
-    [db.studySessions, db.activeContestId]
+  const timerCanonSubId = db.subjects.find((s) => s.id === effTimerSub)?.canonicalSubjectId;
+  const manualCanonSubId = db.subjects.find((s) => s.id === effManualSub)?.canonicalSubjectId;
+
+  const timerTopicOptions = useMemo(
+    () => db.canonicalTopics.filter((t) => t.canonicalSubjectId === timerCanonSubId),
+    [db.canonicalTopics, timerCanonSubId]
+  );
+  const timerSubtopicOptions = useMemo(
+    () => db.canonicalSubtopics.filter((st) => st.canonicalTopicId === timerCanonicalTopicId),
+    [db.canonicalSubtopics, timerCanonicalTopicId]
   );
 
-  const totalMinutes = useMemo(
+  const manualTopicOptions = useMemo(
+    () => db.canonicalTopics.filter((t) => t.canonicalSubjectId === manualCanonSubId),
+    [db.canonicalTopics, manualCanonSubId]
+  );
+  const manualSubtopicOptions = useMemo(
+    () => db.canonicalSubtopics.filter((st) => st.canonicalTopicId === manualCanonicalTopicId),
+    [db.canonicalSubtopics, manualCanonicalTopicId]
+  );
+
+  const manualLinkedContests = useMemo(() => {
+    if (!manualCanonicalTopicId) return [];
+    return getContestsForCanonicalContent(
+      db,
+      manualCanonicalTopicId,
+      manualCanonicalSubtopicId || undefined
+    )
+      .map((cid) => db.contests.find((c) => c.id === cid)?.shortName)
+      .filter((x): x is string => Boolean(x));
+  }, [db, manualCanonicalTopicId, manualCanonicalSubtopicId]);
+
+  const contestSessions = useMemo(
+    () =>
+      getSessionsForContest(db, db.activeContestId).sort(
+        (a, b) => b.sessionDate.localeCompare(a.sessionDate) || b.createdAt.localeCompare(a.createdAt)
+      ),
+    [db]
+  );
+
+  const contestTotalMinutes = useMemo(
     () => contestSessions.reduce((acc, s) => acc + s.durationMinutes, 0),
     [contestSessions]
   );
+
+  const globalAccounting = useMemo(() => computeGlobalAccounting(db), [db]);
 
   function handleFinalizeTimer() {
     const res = finalizeTimerSession({
@@ -93,9 +141,16 @@ export default function HorasPage() {
       setManualFeedback({ ok: false, msg: "Informe uma duração válida (pelo menos 1 minuto)." });
       return;
     }
+    const selTopic = db.canonicalTopics.find((t) => t.id === manualCanonicalTopicId);
+    const selSub = db.canonicalSubtopics.find((st) => st.id === manualCanonicalSubtopicId);
+
     const res = addManualSession({
       subjectId: effManualSub,
-      topicName: manualTopic.trim() || "Estudo livre",
+      canonicalSubjectId: manualCanonSubId,
+      canonicalTopicId: manualCanonicalTopicId || undefined,
+      canonicalSubtopicId: manualCanonicalSubtopicId || undefined,
+      topicName: manualTopic.trim() || selTopic?.name || "Estudo livre",
+      subtopicName: selSub?.name,
       durationMinutes: duration,
       questionsSolved: Number(manualQuestions) || 0,
       questionsCorrect: Number(manualCorrect) || 0,
@@ -111,25 +166,36 @@ export default function HorasPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
-            RF07 · Cronômetro + Registro Manual Unificados
+          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+            RF07 & Equivalência · Cronômetro + Registro Manual Unificados
           </span>
-          <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
             Registro de Horas — {activeContest.shortName}
           </h1>
-          <p className="text-sm text-slate-500">
-            As duas modalidades alimentam o mesmo histórico unificado com proteção automática contra
-            duplicidade de sessões.
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Vincule cada sessão ao assunto e subassunto: o tempo real conta 1× no total geral e
+            atualiza automaticamente os concursos equivalentes.
           </p>
         </div>
-        <div className="rounded-2xl bg-[#0F294A] text-white px-5 py-3 text-right self-start">
-          <div className="text-[10px] uppercase tracking-wider text-amber-300 font-bold">
-            Total acumulado ({activeContest.shortName})
+
+        <div className="flex flex-wrap gap-2.5 self-start">
+          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-right">
+            <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+              Total Geral Real (1×)
+            </div>
+            <div className="text-lg font-extrabold font-mono-num text-slate-900 dark:text-slate-100">
+              {formatMinutesToHours(globalAccounting.realTotalMinutes)}
+            </div>
           </div>
-          <div className="text-xl font-extrabold font-mono-num">
-            {formatMinutesToHours(totalMinutes)}
+          <div className="rounded-2xl bg-[#0F294A] text-white px-4 py-2.5 text-right">
+            <div className="text-[10px] uppercase tracking-wider text-amber-300 font-bold">
+              Progresso ({activeContest.shortName})
+            </div>
+            <div className="text-lg font-extrabold font-mono-num">
+              {formatMinutesToHours(contestTotalMinutes)}
+            </div>
           </div>
         </div>
       </div>
@@ -137,9 +203,9 @@ export default function HorasPage() {
       {/* Two Modalities Grid */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Modalidade 1: Cronômetro */}
-        <div className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-5">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <div className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
               <Clock className="h-5 w-5 text-emerald-600" />
               Cronômetro de Sessão
             </div>
@@ -149,7 +215,7 @@ export default function HorasPage() {
                   ? "bg-emerald-100 text-emerald-800"
                   : db.timer.isPaused
                   ? "bg-amber-100 text-amber-800"
-                  : "bg-slate-100 text-slate-600"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
               }`}
             >
               {db.timer.isRunning && !db.timer.isPaused
@@ -160,7 +226,6 @@ export default function HorasPage() {
             </span>
           </div>
 
-          {/* Clock Display */}
           <div className="rounded-2xl bg-gradient-to-br from-[#0F294A] to-[#173B66] p-6 text-center text-white">
             <div className="font-mono-num text-4xl sm:text-5xl font-bold tracking-wider">
               {formatSecondsClock(elapsedTimerSeconds)}
@@ -168,19 +233,24 @@ export default function HorasPage() {
             <p className="text-xs text-blue-200 mt-2">
               {db.timer.isRunning
                 ? "Você pode navegar por outras telas; o cronômetro continua ativo no topo."
-                : "Selecione disciplina e assunto abaixo e clique em Iniciar."}
+                : "Selecione disciplina, assunto e subassunto abaixo e clique em Iniciar."}
             </p>
           </div>
 
-          {/* Discipline & Topic Binding */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Disciplina</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Disciplina
+              </label>
               <select
                 disabled={db.timer.isRunning}
                 value={db.timer.isRunning ? db.timer.subjectId : effTimerSub}
-                onChange={(e) => setTimerSubjectId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs disabled:bg-slate-100"
+                onChange={(e) => {
+                  setTimerSubjectId(e.target.value);
+                  setTimerCanonicalTopicId("");
+                  setTimerCanonicalSubtopicId("");
+                }}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs disabled:opacity-60"
               >
                 {activeSubjects.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -190,24 +260,75 @@ export default function HorasPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Assunto</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Assunto (Taxonomia Central)
+              </label>
+              <select
+                disabled={db.timer.isRunning}
+                value={timerCanonicalTopicId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setTimerCanonicalTopicId(id);
+                  setTimerCanonicalSubtopicId("");
+                  const t = db.canonicalTopics.find((x) => x.id === id);
+                  if (t) setTimerTopic(t.name);
+                }}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs disabled:opacity-60"
+              >
+                <option value="">Selecionar assunto (opcional)</option>
+                {timerTopicOptions.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Subassunto (opcional)
+              </label>
+              <select
+                disabled={db.timer.isRunning || timerSubtopicOptions.length === 0}
+                value={timerCanonicalSubtopicId}
+                onChange={(e) => setTimerCanonicalSubtopicId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs disabled:opacity-60"
+              >
+                <option value="">Assunto completo (todos os subassuntos)</option>
+                {timerSubtopicOptions.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Descrição / Foco da sessão
+              </label>
               <input
                 disabled={db.timer.isRunning}
                 value={db.timer.isRunning ? db.timer.topicName : timerTopic}
                 onChange={(e) => setTimerTopic(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs disabled:bg-slate-100"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs disabled:opacity-60"
               />
             </div>
           </div>
 
-          {/* Controls */}
           <div className="flex flex-wrap items-center gap-2.5">
             {!db.timer.isRunning ? (
               <button
                 type="button"
                 onClick={() => {
                   setTimerFeedback(null);
-                  startTimer(effTimerSub, timerTopic);
+                  startTimer(
+                    effTimerSub,
+                    timerTopic,
+                    timerCanonicalTopicId || undefined,
+                    timerCanonicalSubtopicId || undefined
+                  );
                 }}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
               >
@@ -245,7 +366,7 @@ export default function HorasPage() {
                   type="button"
                   onClick={resetTimer}
                   title="Descartar cronômetro"
-                  className="rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-100 cursor-pointer"
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   <RotateCcw className="h-4 w-4" />
                 </button>
@@ -254,13 +375,13 @@ export default function HorasPage() {
           </div>
 
           {db.timer.isRunning && (
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
-              <div className="text-[11px] font-bold text-slate-600 uppercase">
+            <div className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-3.5 space-y-2.5">
+              <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase">
                 Dados opcionais ao finalizar a sessão
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
                     Questões feitas
                   </label>
                   <input
@@ -268,11 +389,11 @@ export default function HorasPage() {
                     min="0"
                     value={timerQuestions}
                     onChange={(e) => setTimerQuestions(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
                     Acertos
                   </label>
                   <input
@@ -280,7 +401,7 @@ export default function HorasPage() {
                     min="0"
                     value={timerCorrect}
                     onChange={(e) => setTimerCorrect(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
                   />
                 </div>
               </div>
@@ -288,7 +409,7 @@ export default function HorasPage() {
                 value={timerNotes}
                 onChange={(e) => setTimerNotes(e.target.value)}
                 placeholder="Observações da sessão..."
-                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
               />
             </div>
           )}
@@ -314,20 +435,26 @@ export default function HorasPage() {
         {/* Modalidade 2: Registro Manual */}
         <form
           onSubmit={handleSaveManual}
-          className="rounded-2xl bg-white p-6 border border-slate-200/80 shadow-xs space-y-4"
+          className="rounded-2xl bg-white dark:bg-slate-900 p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4"
         >
-          <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <PlusCircle className="h-5 w-5 text-blue-700" />
+          <div className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
+            <PlusCircle className="h-5 w-5 text-blue-700 dark:text-blue-400" />
             Registro Manual de Estudo
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Disciplina</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Disciplina
+              </label>
               <select
                 value={effManualSub}
-                onChange={(e) => setManualSubjectId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                onChange={(e) => {
+                  setManualSubjectId(e.target.value);
+                  setManualCanonicalTopicId("");
+                  setManualCanonicalSubtopicId("");
+                }}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
               >
                 {activeSubjects.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -337,81 +464,149 @@ export default function HorasPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Data</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Data
+              </label>
               <input
                 type="date"
                 required
                 value={manualDate}
                 onChange={(e) => setManualDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
               />
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Assunto (Equivalência Automática)
+              </label>
+              <select
+                value={manualCanonicalTopicId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setManualCanonicalTopicId(id);
+                  setManualCanonicalSubtopicId("");
+                  const t = db.canonicalTopics.find((x) => x.id === id);
+                  if (t) setManualTopic(t.name);
+                }}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+              >
+                <option value="">Selecionar assunto da taxonomia...</option>
+                {manualTopicOptions.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Subassunto (opcional)
+              </label>
+              <select
+                disabled={manualSubtopicOptions.length === 0}
+                value={manualCanonicalSubtopicId}
+                onChange={(e) => setManualCanonicalSubtopicId(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs disabled:opacity-50"
+              >
+                <option value="">Todo o assunto (sem restringir subassunto)</option>
+                {manualSubtopicOptions.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {manualLinkedContests.length > 0 && (
+            <div className="rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 px-3 py-2 text-[11px] text-blue-900 dark:text-blue-200 flex items-center gap-2">
+              <GitBranch className="h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-400" />
+              <span>
+                Contará <strong>1× no total geral</strong> e atualizará automaticamente:{" "}
+                <strong>{manualLinkedContests.join(" · ")}</strong>
+              </span>
+            </div>
+          )}
+
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Assunto estudado</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Descrição do assunto estudado
+            </label>
             <input
               required
               value={manualTopic}
               onChange={(e) => setManualTopic(e.target.value)}
-              placeholder="Ex.: Inquérito Policial Militar — Prazos e Escrivão"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              placeholder="Ex.: Teoria da Pena / Dosimetria da pena"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
             />
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Horas</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Horas
+              </label>
               <input
                 type="number"
                 min="0"
                 max="16"
                 value={manualHours}
                 onChange={(e) => setManualHours(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Minutos</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Minutos
+              </label>
               <input
                 type="number"
                 min="0"
                 max="59"
                 value={manualMinutes}
                 onChange={(e) => setManualMinutes(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Questões</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Questões
+              </label>
               <input
                 type="number"
                 min="0"
                 value={manualQuestions}
                 onChange={(e) => setManualQuestions(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Acertos</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Acertos
+              </label>
               <input
                 type="number"
                 min="0"
                 value={manualCorrect}
                 onChange={(e) => setManualCorrect(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Observações</label>
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Observações
+            </label>
             <textarea
               rows={2}
               value={manualNotes}
               onChange={(e) => setManualNotes(e.target.value)}
               placeholder="Resumo do rendimento, pontos de dúvida ou páginas lidas..."
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
             />
           </div>
 
@@ -442,47 +637,70 @@ export default function HorasPage() {
       </section>
 
       {/* Histórico Unificado */}
-      <section className="rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs space-y-4">
+      <section className="rounded-2xl bg-white dark:bg-slate-900 p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-900">
-            Histórico Unificado de Sessões ({contestSessions.length})
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            Histórico de Sessões em {activeContest.shortName} ({contestSessions.length})
           </h2>
-          <span className="text-xs text-slate-500">Sem contagem duplicada</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            Inclui estudos equivalentes sem duplicar horas globais
+          </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-slate-200 text-slate-500">
+              <tr className="border-b border-slate-200 dark:border-slate-700 text-slate-500">
                 <th className="py-2.5 pr-3 font-semibold">Data</th>
-                <th className="py-2.5 pr-3 font-semibold">Disciplina / Assunto</th>
+                <th className="py-2.5 pr-3 font-semibold">Disciplina / Assunto & Subassunto</th>
                 <th className="py-2.5 pr-3 font-semibold">Modalidade</th>
                 <th className="py-2.5 pr-3 font-semibold">Duração</th>
                 <th className="py-2.5 pr-3 font-semibold">Questões</th>
                 <th className="py-2.5 font-semibold text-right">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {contestSessions.map((sess) => {
-                const subj = db.subjects.find((s) => s.id === sess.subjectId);
+                const subj =
+                  db.subjects.find((s) => s.id === sess.subjectId) ??
+                  db.canonicalSubjects.find((cs) => cs.id === sess.canonicalSubjectId);
                 const acc =
                   sess.questionsSolved > 0
                     ? Math.round((sess.questionsCorrect / sess.questionsSolved) * 100)
                     : null;
+                const isShared = sess.contestId !== db.activeContestId;
+                const originContest = isShared
+                  ? db.contests.find((c) => c.id === sess.contestId)?.shortName
+                  : null;
                 return (
-                  <tr key={sess.id} className="hover:bg-slate-50/70">
-                    <td className="py-3 pr-3 font-mono-num text-slate-600 whitespace-nowrap">
+                  <tr key={sess.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                    <td className="py-3 pr-3 font-mono-num text-slate-600 dark:text-slate-300 whitespace-nowrap">
                       {formatBrDate(sess.sessionDate)}
                     </td>
                     <td className="py-3 pr-3">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span
                           className="h-2.5 w-2.5 rounded-full shrink-0"
                           style={{ backgroundColor: subj?.color ?? "#1D4ED8" }}
                         />
-                        <span className="font-bold text-slate-900">{subj?.shortName}</span>
+                        <span className="font-bold text-slate-900 dark:text-slate-100">
+                          {subj?.shortName}
+                        </span>
+                        {isShared && originContest && (
+                          <span className="rounded-full bg-indigo-50 dark:bg-indigo-900/50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-200">
+                            Via equivalência ({originContest})
+                          </span>
+                        )}
                       </div>
-                      <div className="text-slate-600 mt-0.5">{sess.topicName}</div>
+                      <div className="text-slate-700 dark:text-slate-300 mt-0.5">
+                        {sess.topicName}
+                        {sess.subtopicName && (
+                          <span className="text-blue-700 dark:text-blue-400 font-semibold">
+                            {" "}
+                            → {sess.subtopicName}
+                          </span>
+                        )}
+                      </div>
                       {sess.notes && (
                         <div className="text-[11px] text-slate-400 italic mt-0.5">{sess.notes}</div>
                       )}
@@ -498,13 +716,15 @@ export default function HorasPage() {
                         {sess.mode === "cronometro" ? "Cronômetro" : "Manual"}
                       </span>
                     </td>
-                    <td className="py-3 pr-3 font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                    <td className="py-3 pr-3 font-bold text-slate-900 dark:text-slate-100 tabular-nums whitespace-nowrap">
                       {formatMinutesToHours(sess.durationMinutes)}
                     </td>
                     <td className="py-3 pr-3 tabular-nums whitespace-nowrap">
                       {sess.questionsSolved > 0 ? (
                         <span>
-                          <strong>{sess.questionsCorrect}/{sess.questionsSolved}</strong>{" "}
+                          <strong>
+                            {sess.questionsCorrect}/{sess.questionsSolved}
+                          </strong>{" "}
                           <span className="text-slate-500">({acc}%)</span>
                         </span>
                       ) : (

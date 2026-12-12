@@ -9,6 +9,7 @@ import {
   CalendarActivityType,
   Contest,
   EditalDocument,
+  EditalEquivalence,
   Exam,
   Flashcard,
   FlashcardMastery,
@@ -22,12 +23,15 @@ import {
   StudyGoal,
   StudySession,
   Subject,
+  ThemeMode,
   UserProfile,
 } from "@/types/domain";
-import { createSeedDatabase } from "@/data/seedDatabase";
+import { createSeedDatabase, migrateDatabaseToV2 } from "@/data/seedDatabase";
 import { addDaysYmd, toYmd } from "@/lib/dateUtils";
+import { generateAiEquivalenceSuggestions } from "@/lib/equivalence";
 
 const STORAGE_KEY = "rumo_qopm_pmpe_db_v1";
+const THEME_STORAGE_KEY = "rumo_qopm_theme";
 
 async function sha256Hex(value: string): Promise<string> {
   if (typeof window !== "undefined" && window.crypto?.subtle) {
@@ -51,6 +55,10 @@ interface AppContextValue {
   activeContest: Contest;
   activeSubjects: Subject[];
   elapsedTimerSeconds: number;
+  // Theme (Seção 5)
+  themeMode: ThemeMode;
+  resolvedTheme: "light" | "dark";
+  setThemeMode: (mode: ThemeMode) => void;
   // Auth & Profile (RF01 + RNF03)
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   quickDemoLogin: () => void;
@@ -70,7 +78,26 @@ interface AppContextValue {
     accentColor: string;
     initialSubjectName?: string;
   }) => void;
-  // Questions & Answers (RF03, RF04, RF05, RF10)
+  // Equivalência & Taxonomia Centralizada (Seções 2 e 3)
+  toggleEquivalenceContest: (input: {
+    contestId: string;
+    canonicalSubjectId: string;
+    canonicalTopicId: string;
+    canonicalSubtopicId?: string;
+    editalTopicLabel: string;
+  }) => void;
+  updateEquivalence: (
+    id: string,
+    patch: Partial<Pick<EditalEquivalence, "editalTopicLabel" | "notes" | "validatedByUser" | "provenance">>
+  ) => void;
+  deleteEquivalence: (id: string) => void;
+  suggestAiEquivalences: () => number;
+  addCanonicalSubtopic: (input: {
+    canonicalTopicId: string;
+    name: string;
+    contestIds: string[];
+  }) => void;
+  // Questions & Answers (RF03, RF04, RF05, RF10, Seção 4 AOCP)
   submitAnswer: (params: {
     questionId: string;
     selectedLetter: AlternativeLetter;
@@ -92,8 +119,13 @@ interface AppContextValue {
   // Error Notebook (RF05)
   updateErrorNotes: (errorId: string, personalNotes: string, errorReason: string) => void;
   toggleErrorReviewed: (errorId: string) => void;
-  // Study Sessions & Chronometer (RF07)
-  startTimer: (subjectId: string, topicName: string) => void;
+  // Study Sessions & Chronometer (RF07 + Seções 2 e 3)
+  startTimer: (
+    subjectId: string,
+    topicName: string,
+    canonicalTopicId?: string,
+    canonicalSubtopicId?: string
+  ) => void;
   pauseTimer: () => void;
   resumeTimer: () => void;
   resetTimer: () => void;
@@ -105,6 +137,10 @@ interface AppContextValue {
   addManualSession: (input: {
     subjectId: string;
     topicName: string;
+    canonicalSubjectId?: string;
+    canonicalTopicId?: string;
+    canonicalSubtopicId?: string;
+    subtopicName?: string;
     durationMinutes: number;
     questionsSolved: number;
     questionsCorrect: number;
@@ -116,6 +152,8 @@ interface AppContextValue {
   addCalendarItem: (input: {
     subjectId: string;
     topicName: string;
+    canonicalTopicId?: string;
+    canonicalSubtopicId?: string;
     activityType: CalendarActivityType;
     scheduledDate: string;
     startTime: string;
@@ -157,7 +195,12 @@ interface AppContextValue {
   importEditalDocument: (doc: EditalDocument) => void;
   updateClassification: (
     id: string,
-    patch: Partial<Pick<QuestionClassification, "subjectId" | "topicName" | "subtopicName" | "incidenceLevel" | "questionCount" | "manuallyVerified">>
+    patch: Partial<
+      Pick<
+        QuestionClassification,
+        "subjectId" | "topicName" | "subtopicName" | "incidenceLevel" | "questionCount" | "manuallyVerified"
+      >
+    >
   ) => void;
   addExam: (exam: Omit<Exam, "id" | "importedAt">) => void;
   // AI Recommendations & Settings (RF14)
@@ -172,31 +215,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [db, setDb] = useState<AppDatabase>(() => createSeedDatabase());
   const [hydrated, setHydrated] = useState(false);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [systemPrefersDark, setSystemPrefersDark] = useState(false);
 
-  // Hidrata do localStorage no cliente
+  // Hidrata do localStorage com migração segura v1 -> v2 (preserva histórico)
   useEffect(() => {
     try {
+      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
       const saved = window.localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved) as AppDatabase;
-        if (parsed && parsed.version === 1 && Array.isArray(parsed.contests)) {
-          setDb(parsed);
+        const parsed = JSON.parse(saved) as Partial<AppDatabase>;
+        if (parsed && Array.isArray(parsed.contests)) {
+          const migrated = migrateDatabaseToV2(parsed);
+          if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
+            migrated.themeMode = savedTheme;
+          }
+          setDb(migrated);
         }
+      } else if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
+        setDb((prev) => ({ ...prev, themeMode: savedTheme }));
       }
     } catch {
-      // mantém seed inicial em caso de erro de leitura
+      // mantém seed v2 em caso de erro de leitura
     } finally {
       setHydrated(true);
     }
   }, []);
 
-  // Persiste alterações no localStorage
+  // Escuta preferência de tema do sistema operacional para o modo automático
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    setSystemPrefersDark(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
+    mq.addEventListener("change", handler);
+    return () => mq.removeEventListener("change", handler);
+  }, []);
+
+  const resolvedTheme: "light" | "dark" =
+    db.themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : db.themeMode;
+
+  // Aplica classe .dark no <html> e salva preferência
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.classList.toggle("dark", resolvedTheme === "dark");
+    root.style.colorScheme = resolvedTheme;
+    if (hydrated) {
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, db.themeMode);
+      } catch {
+        // ignora erro de quota
+      }
+    }
+  }, [db.themeMode, resolvedTheme, hydrated]);
+
+  // Persiste banco no localStorage
   useEffect(() => {
     if (!hydrated) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
     } catch {
-      // ignora quota excedida silenciosamente
+      // ignora quota excedida
     }
   }, [db, hydrated]);
 
@@ -229,12 +308,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [db.subjects, db.activeContestId]
   );
 
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    setDb((prev) => ({ ...prev, themeMode: mode }));
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, mode);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // ---------------- Auth & Profile ----------------
   const login = useCallback(
     async (email: string, password: string) => {
       const cleanEmail = email.trim().toLowerCase();
       if (cleanEmail !== db.user.email.toLowerCase()) {
-        return { ok: false, error: "E-mail não encontrado. Utilize o acesso da usuária cadastrada (emy@rumoqopm.com.br)." };
+        return {
+          ok: false,
+          error:
+            "E-mail não encontrado. Utilize o acesso da usuária cadastrada (emy@rumoqopm.com.br).",
+        };
       }
       const hashed = await sha256Hex(password);
       const valid =
@@ -277,11 +369,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const importBackupJson = useCallback((raw: string) => {
     try {
-      const parsed = JSON.parse(raw) as AppDatabase;
+      const parsed = JSON.parse(raw) as Partial<AppDatabase>;
       if (!parsed || !parsed.user || !Array.isArray(parsed.contests) || !Array.isArray(parsed.questions)) {
         return { ok: false, error: "Arquivo JSON inválido ou incompatível com a plataforma." };
       }
-      setDb({ ...parsed, isAuthenticated: true });
+      const migrated = migrateDatabaseToV2(parsed);
+      setDb({ ...migrated, isAuthenticated: true });
       return { ok: true };
     } catch {
       return { ok: false, error: "Não foi possível ler o arquivo de backup JSON." };
@@ -291,8 +384,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const resetDemoData = useCallback(() => {
     const fresh = createSeedDatabase();
     fresh.isAuthenticated = true;
+    fresh.themeMode = db.themeMode;
     setDb(fresh);
-  }, []);
+  }, [db.themeMode]);
 
   // ---------------- Contests ----------------
   const setActiveContest = useCallback((contestId: string) => {
@@ -334,11 +428,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         description: input.description,
         status: "Personalizado",
       };
+      const matchedCanon = db.canonicalSubjects.find((cs) =>
+        (input.initialSubjectName || "").toLowerCase().includes(cs.shortName.toLowerCase())
+      );
       const defaultSubject: Subject = {
         id: `sub-${Date.now()}`,
         contestId: id,
-        name: input.initialSubjectName?.trim() || "Conhecimentos Específicos",
-        shortName: (input.initialSubjectName?.trim() || "Específicos").slice(0, 14),
+        canonicalSubjectId: matchedCanon?.id ?? "csub-const",
+        name: input.initialSubjectName?.trim() || "Direito Constitucional",
+        shortName: (input.initialSubjectName?.trim() || "Dir. Const.").slice(0, 14),
         color: input.accentColor,
         weight: 2,
         orderIndex: 1,
@@ -350,7 +448,164 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         activeContestId: id,
       }));
     },
+    [db.canonicalSubjects]
+  );
+
+  // ---------------- Equivalências & Taxonomia Centralizada ----------------
+  const toggleEquivalenceContest = useCallback(
+    (input: {
+      contestId: string;
+      canonicalSubjectId: string;
+      canonicalTopicId: string;
+      canonicalSubtopicId?: string;
+      editalTopicLabel: string;
+    }) => {
+      setDb((prev) => {
+        const existingIdx = prev.editalEquivalences.findIndex(
+          (e) =>
+            e.contestId === input.contestId &&
+            e.canonicalTopicId === input.canonicalTopicId &&
+            (e.canonicalSubtopicId ?? "") === (input.canonicalSubtopicId ?? "")
+        );
+
+        if (existingIdx >= 0) {
+          return {
+            ...prev,
+            editalEquivalences: prev.editalEquivalences.filter((_, idx) => idx !== existingIdx),
+          };
+        }
+
+        const newEq: EditalEquivalence = {
+          id: `eq-man-${Date.now()}`,
+          contestId: input.contestId,
+          editalTopicLabel: input.editalTopicLabel,
+          canonicalSubjectId: input.canonicalSubjectId,
+          canonicalTopicId: input.canonicalTopicId,
+          canonicalSubtopicId: input.canonicalSubtopicId,
+          provenance: "user_reviewed",
+          validatedByUser: true,
+          notes: "Equivalência configurada manualmente pela estudante.",
+          updatedAt: new Date().toISOString(),
+        };
+
+        // Garante que o concurso possua a disciplina correspondente para exibir nos gráficos
+        const hasSubject = prev.subjects.some(
+          (s) => s.contestId === input.contestId && s.canonicalSubjectId === input.canonicalSubjectId
+        );
+        let nextSubjects = prev.subjects;
+        if (!hasSubject) {
+          const cSub = prev.canonicalSubjects.find((c) => c.id === input.canonicalSubjectId);
+          if (cSub) {
+            nextSubjects = [
+              ...prev.subjects,
+              {
+                id: `sub-eq-${Date.now()}`,
+                contestId: input.contestId,
+                canonicalSubjectId: cSub.id,
+                name: cSub.name,
+                shortName: cSub.shortName,
+                color: cSub.color,
+                weight: 1,
+                orderIndex: prev.subjects.filter((s) => s.contestId === input.contestId).length + 1,
+              },
+            ];
+          }
+        }
+
+        return {
+          ...prev,
+          subjects: nextSubjects,
+          editalEquivalences: [...prev.editalEquivalences, newEq],
+        };
+      });
+    },
     []
+  );
+
+  const updateEquivalence = useCallback(
+    (
+      id: string,
+      patch: Partial<
+        Pick<EditalEquivalence, "editalTopicLabel" | "notes" | "validatedByUser" | "provenance">
+      >
+    ) => {
+      setDb((prev) => ({
+        ...prev,
+        editalEquivalences: prev.editalEquivalences.map((eq) =>
+          eq.id === id
+            ? {
+                ...eq,
+                ...patch,
+                updatedAt: new Date().toISOString(),
+              }
+            : eq
+        ),
+      }));
+    },
+    []
+  );
+
+  const deleteEquivalence = useCallback((id: string) => {
+    setDb((prev) => ({
+      ...prev,
+      editalEquivalences: prev.editalEquivalences.filter((eq) => eq.id !== id),
+    }));
+  }, []);
+
+  const suggestAiEquivalences = useCallback(() => {
+    const suggestions = generateAiEquivalenceSuggestions(db);
+    if (suggestions.length > 0) {
+      setDb((prev) => ({
+        ...prev,
+        editalEquivalences: [...suggestions, ...prev.editalEquivalences],
+      }));
+    }
+    return suggestions.length;
+  }, [db]);
+
+  const addCanonicalSubtopic = useCallback(
+    (input: { canonicalTopicId: string; name: string; contestIds: string[] }) => {
+      const topic = db.canonicalTopics.find((t) => t.id === input.canonicalTopicId);
+      if (!topic || !input.name.trim()) return;
+      const subId = `csubtop-custom-${Date.now()}`;
+      const nowIso = new Date().toISOString();
+
+      setDb((prev) => {
+        const nextSubtopics = [
+          ...prev.canonicalSubtopics,
+          {
+            id: subId,
+            canonicalTopicId: input.canonicalTopicId,
+            slug: input.name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+            name: input.name.trim(),
+            aliases: [],
+            orderIndex:
+              prev.canonicalSubtopics.filter((s) => s.canonicalTopicId === input.canonicalTopicId)
+                .length + 1,
+          },
+        ];
+
+        const newEqs: EditalEquivalence[] = input.contestIds.map((cid, idx) => ({
+          id: `eq-sub-${Date.now()}-${idx}`,
+          contestId: cid,
+          editalTopicLabel: input.name.trim(),
+          canonicalSubjectId: topic.canonicalSubjectId,
+          canonicalTopicId: topic.id,
+          canonicalSubtopicId: subId,
+          provenance: "user_reviewed",
+          validatedByUser: true,
+          notes: "Subassunto criado manualmente pela candidata.",
+          updatedAt: nowIso,
+        }));
+
+        return {
+          ...prev,
+          canonicalSubtopics: nextSubtopics,
+          editalEquivalences: [...prev.editalEquivalences, ...newEqs],
+        };
+      });
+    },
+    [db.canonicalTopics]
   );
 
   // ---------------- Questions & Answers ----------------
@@ -364,20 +619,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const question = db.questions.find((q) => q.id === params.questionId);
       if (!question) return null;
 
-      // Correção utiliza EXCLUSIVAMENTE o gabarito validado no banco (RF04)
       const correctLetter = question.answerKey.correctLetter;
       const isCorrect = !question.answerKey.isAnnulled && params.selectedLetter === correctLetter;
       const nowIso = new Date().toISOString();
       const todayYmd = toYmd();
 
       setDb((prev) => {
+        const subj = prev.subjects.find((s) => s.id === question.subjectId);
         const newAnswer = {
           id: `ua-${Date.now()}`,
           userId: prev.user.id,
           questionId: question.id,
-          contestId: question.contestId,
+          contestId: prev.activeContestId,
           subjectId: question.subjectId,
+          canonicalSubjectId: question.canonicalSubjectId ?? subj?.canonicalSubjectId,
+          canonicalTopicId: question.canonicalTopicId,
+          canonicalSubtopicId: question.canonicalSubtopicId,
           topicName: question.topicName,
+          subtopicName: question.subtopicName,
           selectedLetter: params.selectedLetter,
           correctLetter,
           isCorrect,
@@ -387,7 +646,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         };
 
         // RF05: Caderno de erros automático
-        let nextErrors = [...prev.errorRecords];
+        const nextErrors = [...prev.errorRecords];
         const existingErrIdx = nextErrors.findIndex((e) => e.questionId === question.id);
         if (!isCorrect) {
           if (existingErrIdx >= 0) {
@@ -405,8 +664,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               id: `err-${Date.now()}`,
               userId: prev.user.id,
               questionId: question.id,
-              contestId: question.contestId,
+              contestId: prev.activeContestId,
               subjectId: question.subjectId,
+              canonicalTopicId: question.canonicalTopicId,
+              canonicalSubtopicId: question.canonicalSubtopicId,
               topicName: question.topicName,
               errorCount: 1,
               reattemptCount: 0,
@@ -426,8 +687,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        // RF10: Agenda revisão espaçada se errou OU acertou com dificuldade
-        let nextReviews = [...prev.reviewRecords];
+        // RF10: Agenda revisão espaçada
+        const nextReviews = [...prev.reviewRecords];
         if (!isCorrect || params.hadDifficulty) {
           const hasPending = nextReviews.some(
             (r) => r.questionId === question.id && r.status === "pendente"
@@ -436,8 +697,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             nextReviews.unshift({
               id: `rev-${Date.now()}`,
               userId: prev.user.id,
-              contestId: question.contestId,
+              contestId: prev.activeContestId,
               subjectId: question.subjectId,
+              canonicalTopicId: question.canonicalTopicId,
+              canonicalSubtopicId: question.canonicalSubtopicId,
               topicName: question.topicName,
               questionId: question.id,
               reason: !isCorrect
@@ -569,23 +832,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  // ---------------- Study Sessions & Chronometer (RF07) ----------------
-  const startTimer = useCallback((subjectId: string, topicName: string) => {
-    const now = Date.now();
-    setNowTick(now);
-    setDb((prev) => ({
-      ...prev,
-      timer: {
-        isRunning: true,
-        isPaused: false,
-        startedAtEpoch: now,
-        accumulatedSeconds: 0,
-        contestId: prev.activeContestId,
-        subjectId,
-        topicName,
-      },
-    }));
-  }, []);
+  // ---------------- Study Sessions & Chronometer (RF07 + Equivalência) ----------------
+  const startTimer = useCallback(
+    (
+      subjectId: string,
+      topicName: string,
+      canonicalTopicId?: string,
+      canonicalSubtopicId?: string
+    ) => {
+      const now = Date.now();
+      setNowTick(now);
+      setDb((prev) => ({
+        ...prev,
+        timer: {
+          isRunning: true,
+          isPaused: false,
+          startedAtEpoch: now,
+          accumulatedSeconds: 0,
+          contestId: prev.activeContestId,
+          subjectId,
+          canonicalTopicId,
+          canonicalSubtopicId,
+          topicName,
+        },
+      }));
+    },
+    []
+  );
 
   const pauseTimer = useCallback(() => {
     const now = Date.now();
@@ -648,16 +921,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
+      const subj = db.subjects.find((s) => s.id === db.timer.subjectId);
+      const cSubtop = db.canonicalSubtopics.find((st) => st.id === db.timer.canonicalSubtopicId);
+
       const newSession: StudySession = {
         id: `sess-${Date.now()}`,
         userId: db.user.id,
         contestId: db.timer.contestId,
         subjectId: db.timer.subjectId,
+        canonicalSubjectId: subj?.canonicalSubjectId,
+        canonicalTopicId: db.timer.canonicalTopicId,
+        canonicalSubtopicId: db.timer.canonicalSubtopicId,
         topicName: db.timer.topicName || "Estudo dirigido",
+        subtopicName: cSubtop?.name,
         mode: "cronometro",
         durationMinutes: minutes,
         questionsSolved: Math.max(0, params.questionsSolved),
-        questionsCorrect: Math.min(Math.max(0, params.questionsCorrect), Math.max(0, params.questionsSolved)),
+        questionsCorrect: Math.min(
+          Math.max(0, params.questionsCorrect),
+          Math.max(0, params.questionsSolved)
+        ),
         notes: params.notes,
         sessionDate: todayYmd,
         endedAt: new Date().toISOString(),
@@ -679,26 +962,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       return { ok: true, message: `Sessão de ${minutes} min salva no histórico unificado!` };
     },
-    [db.studySessions, db.timer, db.user.id, elapsedTimerSeconds]
+    [db.canonicalSubtopics, db.studySessions, db.subjects, db.timer, db.user.id, elapsedTimerSeconds]
   );
 
   const addManualSession = useCallback(
     (input: {
       subjectId: string;
       topicName: string;
+      canonicalSubjectId?: string;
+      canonicalTopicId?: string;
+      canonicalSubtopicId?: string;
+      subtopicName?: string;
       durationMinutes: number;
       questionsSolved: number;
       questionsCorrect: number;
       notes: string;
       sessionDate: string;
     }) => {
-      const fingerprint = `manual:${db.activeContestId}:${input.subjectId}:${input.sessionDate}:${input.durationMinutes}:${input.topicName.trim().toLowerCase()}`;
+      const fingerprint = `manual:${db.activeContestId}:${input.subjectId}:${input.canonicalTopicId ?? ""}:${input.canonicalSubtopicId ?? ""}:${input.sessionDate}:${input.durationMinutes}:${input.topicName.trim().toLowerCase()}`;
       const existingSame = db.studySessions.find(
         (s) =>
           s.dedupFingerprint === fingerprint ||
           (s.subjectId === input.subjectId &&
             s.sessionDate === input.sessionDate &&
             s.durationMinutes === input.durationMinutes &&
+            (s.canonicalSubtopicId ?? "") === (input.canonicalSubtopicId ?? "") &&
             s.topicName.trim().toLowerCase() === input.topicName.trim().toLowerCase())
       );
 
@@ -710,12 +998,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
+      const subj = db.subjects.find((s) => s.id === input.subjectId);
+      const cTopic = db.canonicalTopics.find((t) => t.id === input.canonicalTopicId);
+      const cSubtop = db.canonicalSubtopics.find((st) => st.id === input.canonicalSubtopicId);
+
       const newSession: StudySession = {
         id: `sess-${Date.now()}`,
         userId: db.user.id,
         contestId: db.activeContestId,
         subjectId: input.subjectId,
-        topicName: input.topicName.trim() || "Estudo livre",
+        canonicalSubjectId:
+          input.canonicalSubjectId ?? cTopic?.canonicalSubjectId ?? subj?.canonicalSubjectId,
+        canonicalTopicId: input.canonicalTopicId,
+        canonicalSubtopicId: input.canonicalSubtopicId,
+        topicName: input.topicName.trim() || cTopic?.name || "Estudo livre",
+        subtopicName: input.subtopicName ?? cSubtop?.name,
         mode: "manual",
         durationMinutes: Math.max(1, input.durationMinutes),
         questionsSolved: Math.max(0, input.questionsSolved),
@@ -734,9 +1031,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         studySessions: [newSession, ...prev.studySessions],
       }));
 
-      return { ok: true, message: "Registro manual adicionado ao histórico unificado!" };
+      return { ok: true, message: "Registro manual salvo e propagado para os concursos equivalentes!" };
     },
-    [db.activeContestId, db.studySessions, db.user.id]
+    [db.activeContestId, db.canonicalSubtopics, db.canonicalTopics, db.studySessions, db.subjects, db.user.id]
   );
 
   const deleteStudySession = useCallback((sessionId: string) => {
@@ -751,6 +1048,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (input: {
       subjectId: string;
       topicName: string;
+      canonicalTopicId?: string;
+      canonicalSubtopicId?: string;
       activityType: CalendarActivityType;
       scheduledDate: string;
       startTime: string;
@@ -894,12 +1193,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             : r
         );
 
-        // Agenda próximo ciclo espaçado automaticamente
         const nextScheduled = {
           id: `rev-next-${Date.now()}`,
           userId: prev.user.id,
           contestId: target.contestId,
           subjectId: target.subjectId,
+          canonicalTopicId: target.canonicalTopicId,
+          canonicalSubtopicId: target.canonicalSubtopicId,
           topicName: target.topicName,
           questionId: target.questionId,
           reason:
@@ -985,7 +1285,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  // ---------------- Editais, Exams & Incidence (RF12, RF13, RF16) ----------------
+  // ---------------- Editais, Exams & Incidence ----------------
   const importEditalDocument = useCallback((doc: EditalDocument) => {
     setDb((prev) => ({
       ...prev,
@@ -1038,7 +1338,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  // ---------------- AI Recommendations (RF14 + RF06/RF09 approval) ----------------
+  // ---------------- AI Recommendations & Settings ----------------
   const approveRecommendation = useCallback((recId: string) => {
     setDb((prev) => {
       const rec = prev.studyRecommendations.find((r) => r.id === recId);
@@ -1124,6 +1424,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeContest,
       activeSubjects,
       elapsedTimerSeconds,
+      themeMode: db.themeMode,
+      resolvedTheme,
+      setThemeMode,
       login,
       quickDemoLogin,
       logout,
@@ -1134,6 +1437,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       resetDemoData,
       setActiveContest,
       addContest,
+      toggleEquivalenceContest,
+      updateEquivalence,
+      deleteEquivalence,
+      suggestAiEquivalences,
+      addCanonicalSubtopic,
       submitAnswer,
       toggleFavorite,
       toggleMarkForReview,
@@ -1171,6 +1479,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeContest,
       activeSubjects,
       elapsedTimerSeconds,
+      resolvedTheme,
+      setThemeMode,
       login,
       quickDemoLogin,
       logout,
@@ -1181,6 +1491,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       resetDemoData,
       setActiveContest,
       addContest,
+      toggleEquivalenceContest,
+      updateEquivalence,
+      deleteEquivalence,
+      suggestAiEquivalences,
+      addCanonicalSubtopic,
       submitAnswer,
       toggleFavorite,
       toggleMarkForReview,

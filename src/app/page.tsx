@@ -11,7 +11,9 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock,
+  Compass,
   Flame,
+  GitBranch,
   RefreshCw,
   Target,
   TrendingUp,
@@ -32,6 +34,7 @@ import {
 } from "recharts";
 import { useApp } from "@/context/AppContext";
 import { computeContestMetrics } from "@/lib/analytics";
+import { computeGlobalAccounting } from "@/lib/equivalence";
 import { formatBrDate, formatMinutesToHours, toYmd } from "@/lib/dateUtils";
 
 export default function DashboardPage() {
@@ -39,6 +42,7 @@ export default function DashboardPage() {
   const [evolutionMode, setEvolutionMode] = useState<"semanal" | "mensal">("semanal");
 
   const metrics = useMemo(() => computeContestMetrics(db, db.activeContestId), [db]);
+  const globalAccounting = useMemo(() => computeGlobalAccounting(db), [db]);
 
   const todayYmd = toYmd();
   const todayActivities = useMemo(
@@ -127,8 +131,43 @@ export default function DashboardPage() {
               <RefreshCw className="h-4 w-4" />
               Revisões ({metrics.pendingReviewsCount})
             </Link>
+            <Link
+              href="/questoes?mode=aocp"
+              className="inline-flex items-center gap-2 rounded-xl bg-white/12 border border-amber-300/40 px-4 py-2.5 text-xs sm:text-sm font-semibold text-amber-200 hover:bg-white/20 transition"
+            >
+              <Compass className="h-4 w-4" />
+              Treino AOCP
+            </Link>
           </div>
         </div>
+      </section>
+
+      {/* Faixa de Equivalência & Total Geral Real (sem duplicação — Seções 2 e 3) */}
+      <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="h-9 w-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
+            <GitBranch className="h-4 w-4" />
+          </div>
+          <div className="text-xs">
+            <div className="font-bold text-slate-900 dark:text-slate-100">
+              Total Geral Real (1× sem duplicidade):{" "}
+              <span className="font-mono-num text-blue-700 dark:text-blue-400">
+                {formatMinutesToHours(globalAccounting.realTotalMinutes)} ·{" "}
+                {globalAccounting.realTotalQuestions} questões ({globalAccounting.realAccuracyPercent}%)
+              </span>
+            </div>
+            <p className="text-slate-500 dark:text-slate-400 mt-0.5">
+              Estudos em assuntos equivalentes atualizam automaticamente PMPE, PCPE, PPPE e OAB/PE
+              sem multiplicar seu tempo real.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/conteudos"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-blue-50 dark:hover:bg-slate-700 transition self-start md:self-auto shrink-0"
+        >
+          Assuntos, Subassuntos & Equivalências <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </section>
 
       {/* KPI Grid (RF02) */}

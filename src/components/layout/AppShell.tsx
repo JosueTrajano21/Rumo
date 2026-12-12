@@ -14,13 +14,17 @@ import {
   FileSearch,
   Flame,
   FolderKanban,
+  GitBranch,
   Layers,
   LayoutDashboard,
   LogOut,
   Menu,
+  Monitor,
+  Moon,
   Plus,
   RefreshCw,
   Shield,
+  Sun,
   Target,
   TrendingUp,
   User,
@@ -31,6 +35,7 @@ import { useApp } from "@/context/AppContext";
 import { computeContestMetrics } from "@/lib/analytics";
 import { formatSecondsClock } from "@/lib/dateUtils";
 import { LoginView } from "@/components/auth/LoginView";
+import { ThemeMode } from "@/types/domain";
 
 interface NavGroup {
   label: string;
@@ -38,7 +43,7 @@ interface NavGroup {
     href: string;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    badgeKey?: "errors" | "reviews" | "ai";
+    badgeKey?: "errors" | "reviews" | "ai" | "equiv";
   }>;
 }
 
@@ -47,6 +52,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "Visão Geral",
     items: [
       { href: "/", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/conteudos", label: "Assuntos & Equivalências", icon: GitBranch, badgeKey: "equiv" },
       { href: "/desempenho", label: "Gráficos & Desempenho", icon: BarChart3 },
       { href: "/evolucao", label: "Pontuação & Recordes", icon: Award },
     ],
@@ -91,6 +97,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     hydrated,
     activeContest,
     elapsedTimerSeconds,
+    themeMode,
+    setThemeMode,
     setActiveContest,
     addContest,
     logout,
@@ -120,6 +128,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     [db.studyRecommendations, db.activeContestId]
   );
 
+  const pendingEquivCount = useMemo(
+    () => db.editalEquivalences.filter((e) => !e.validatedByUser).length,
+    [db.editalEquivalences]
+  );
+
   if (!hydrated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F4F6FA]">
@@ -143,11 +156,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return cleanPath === cleanHref;
   }
 
-  function getBadgeCount(key?: "errors" | "reviews" | "ai") {
+  function getBadgeCount(key?: "errors" | "reviews" | "ai" | "equiv") {
     if (key === "errors") return metrics.pendingErrorsCount;
     if (key === "reviews") return metrics.pendingReviewsCount;
     if (key === "ai") return pendingAiCount;
+    if (key === "equiv") return pendingEquivCount;
     return 0;
+  }
+
+  function cycleThemeMode() {
+    const order: ThemeMode[] = ["light", "dark", "system"];
+    const next = order[(order.indexOf(themeMode) + 1) % order.length];
+    setThemeMode(next);
   }
 
   function handleCreateContest(e: React.FormEvent) {
@@ -214,7 +234,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => setMobileMenuOpen(false)}
                     className={`flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition ${
                       active
-                        ? "bg-white text-[#0F294A] shadow-sm font-semibold"
+                        ? "bg-white dark:bg-blue-500/25 text-[#0F294A] dark:text-white shadow-sm font-semibold dark:ring-1 dark:ring-blue-400/40"
                         : "text-blue-100/85 hover:bg-white/10 hover:text-white"
                     }`}
                   >
@@ -392,6 +412,56 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           {/* Right Header Utilities */}
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Alternador Claro / Escuro / Automático (Seção 5) */}
+            <div
+              className="hidden md:inline-flex items-center rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200/80 dark:border-slate-700"
+              role="group"
+              aria-label="Selecionar tema da interface"
+            >
+              {(
+                [
+                  { id: "light", label: "Claro", icon: Sun },
+                  { id: "dark", label: "Escuro", icon: Moon },
+                  { id: "system", label: "Auto", icon: Monitor },
+                ] as const
+              ).map((opt) => {
+                const Icon = opt.icon;
+                const active = themeMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setThemeMode(opt.id)}
+                    title={`Modo ${opt.label}`}
+                    className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      active
+                        ? "bg-white dark:bg-[#0F294A] text-slate-900 dark:text-amber-300 shadow-2xs"
+                        : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span className="hidden xl:inline">{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={cycleThemeMode}
+              title={`Tema: ${themeMode === "light" ? "Claro" : themeMode === "dark" ? "Escuro" : "Automático"} (clique para alternar)`}
+              aria-label="Alternar tema claro, escuro ou automático"
+              className="md:hidden rounded-xl border border-slate-200 dark:border-slate-700 p-2 text-slate-700 dark:text-amber-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              {themeMode === "dark" ? (
+                <Moon className="h-4 w-4" />
+              ) : themeMode === "system" ? (
+                <Monitor className="h-4 w-4" />
+              ) : (
+                <Sun className="h-4 w-4" />
+              )}
+            </button>
+
             {/* Live Chronometer Pill (visível em todas as telas quando rodando!) */}
             {db.timer.isRunning && (
               <Link

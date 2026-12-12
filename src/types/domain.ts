@@ -10,6 +10,8 @@ export type QuestionDifficulty = "facil" | "media" | "dificil";
 export type AlternativeLetter = "A" | "B" | "C" | "D" | "E";
 export type IncidenceLevel = "alta" | "media" | "baixa" | "sem_historico";
 export type EditalDiffStatus = "mantido" | "novo" | "removido" | "alterado";
+export type ThemeMode = "light" | "dark" | "system";
+export type TopicStudyStatus = "nao_iniciado" | "em_andamento" | "estudado" | "necessita_revisao";
 
 export interface UserProfile {
   id: string;
@@ -52,9 +54,54 @@ export interface Position {
   educationLevel: string;
 }
 
+// ============================================================================
+// TAXONOMIA CENTRALIZADA E EQUIVALÊNCIA ENTRE CONCURSOS (v2.0)
+// ============================================================================
+
+export interface CanonicalSubject {
+  id: string;
+  slug: string;
+  name: string;
+  shortName: string;
+  color: string;
+  orderIndex: number;
+}
+
+export interface CanonicalTopic {
+  id: string;
+  canonicalSubjectId: string;
+  slug: string;
+  name: string;
+  aliases: string[];
+  orderIndex: number;
+}
+
+export interface CanonicalSubtopic {
+  id: string;
+  canonicalTopicId: string;
+  slug: string;
+  name: string;
+  aliases: string[];
+  orderIndex: number;
+}
+
+export interface EditalEquivalence {
+  id: string;
+  contestId: string;
+  editalTopicLabel: string;
+  canonicalSubjectId: string;
+  canonicalTopicId: string;
+  canonicalSubtopicId?: string;
+  provenance: DataProvenance;
+  validatedByUser: boolean;
+  notes?: string;
+  updatedAt: string;
+}
+
 export interface Subject {
   id: string;
   contestId: string;
+  canonicalSubjectId?: string;
   name: string;
   shortName: string;
   color: string;
@@ -65,6 +112,8 @@ export interface Subject {
 export interface Topic {
   id: string;
   subjectId: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
   name: string;
 }
 
@@ -73,6 +122,8 @@ export interface Exam {
   contestId: string;
   positionId: string;
   examBoardId: string;
+  originContestName?: string;
+  originPositionName?: string;
   title: string;
   year: number;
   sourceName: string;
@@ -118,6 +169,14 @@ export interface Question {
   subjectId: string;
   topicId: string;
   topicName: string;
+  // Metadados v2.0 para equivalência central e banco AOCP multi-concursos
+  canonicalSubjectId?: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
+  subtopicName?: string;
+  originContestName?: string;
+  originPositionName?: string;
+  styleTags?: string[];
   year: number;
   difficulty: QuestionDifficulty;
   statement: string;
@@ -137,7 +196,11 @@ export interface UserAnswer {
   questionId: string;
   contestId: string;
   subjectId: string;
+  canonicalSubjectId?: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
   topicName: string;
+  subtopicName?: string;
   selectedLetter: AlternativeLetter;
   correctLetter: AlternativeLetter;
   isCorrect: boolean;
@@ -152,6 +215,8 @@ export interface ErrorRecord {
   questionId: string;
   contestId: string;
   subjectId: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
   topicName: string;
   errorCount: number;
   reattemptCount: number;
@@ -168,7 +233,11 @@ export interface StudySession {
   userId: string;
   contestId: string;
   subjectId: string;
+  canonicalSubjectId?: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
   topicName: string;
+  subtopicName?: string;
   mode: "manual" | "cronometro";
   durationMinutes: number;
   questionsSolved: number;
@@ -189,6 +258,8 @@ export interface StudyCalendarItem {
   userId: string;
   contestId: string;
   subjectId: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
   topicName: string;
   activityType: CalendarActivityType;
   scheduledDate: string; // YYYY-MM-DD
@@ -225,6 +296,8 @@ export interface Flashcard {
   userId: string;
   contestId: string;
   subjectId: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
   topicName: string;
   front: string;
   back: string;
@@ -241,6 +314,8 @@ export interface ReviewRecord {
   userId: string;
   contestId: string;
   subjectId: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
   topicName: string;
   questionId?: string;
   reason: string;
@@ -257,6 +332,7 @@ export interface EditalTopic {
   id: string;
   editalId: string;
   subjectId: string;
+  canonicalTopicId?: string;
   subjectName: string;
   topicTitle: string;
   subtopics: string[];
@@ -284,6 +360,7 @@ export interface QuestionClassification {
   id: string;
   contestId: string;
   subjectId: string;
+  canonicalTopicId?: string;
   editalTopicId?: string;
   topicName: string;
   subtopicName: string;
@@ -326,6 +403,8 @@ export interface TimerState {
   accumulatedSeconds: number;
   contestId: string;
   subjectId: string;
+  canonicalTopicId?: string;
+  canonicalSubtopicId?: string;
   topicName: string;
 }
 
@@ -339,12 +418,17 @@ export interface AiSettings {
 
 export interface AppDatabase {
   version: number;
+  themeMode: ThemeMode;
   user: UserProfile;
   isAuthenticated: boolean;
   activeContestId: string;
   examBoards: ExamBoard[];
   contests: Contest[];
   positions: Position[];
+  canonicalSubjects: CanonicalSubject[];
+  canonicalTopics: CanonicalTopic[];
+  canonicalSubtopics: CanonicalSubtopic[];
+  editalEquivalences: EditalEquivalence[];
   subjects: Subject[];
   topics: Topic[];
   exams: Exam[];

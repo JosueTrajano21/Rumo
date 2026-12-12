@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  BarChart3,
   Bookmark,
   BookOpenCheck,
   Brain,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Filter,
   Flag,
   Layers,
@@ -16,12 +19,32 @@ import {
   Search,
   Scissors,
   ShieldCheck,
+  Sparkles,
   Star,
   XCircle,
 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { useApp } from "@/context/AppContext";
-import { AlternativeLetter, Question, QuestionDifficulty } from "@/types/domain";
+import {
+  AlternativeLetter,
+  DataProvenance,
+  Question,
+  QuestionDifficulty,
+} from "@/types/domain";
 import { ProvenanceTag, ValidationStatusTag } from "@/components/ui/ProvenanceTag";
+import {
+  computeAocpAnalytics,
+  getAocpQuestionsForPmpeEdital,
+} from "@/lib/equivalence";
 
 const PAGE_SIZE = 5;
 
@@ -29,65 +52,151 @@ export default function QuestoesPage() {
   const {
     db,
     activeContest,
-    activeSubjects,
     submitAnswer,
     toggleFavorite,
     toggleMarkForReview,
     addFlashcard,
   } = useApp();
 
-  // Filtros RF03
+  // Modo de visualização (Seção 4: Concurso ativo vs Edital PMPE · Instituto AOCP multi-concursos vs Estatísticas AOCP)
+  const [viewMode, setViewMode] = useState<"contest" | "aocp_edital" | "aocp_stats">("contest");
+
+  // Filtros completos (RF03 + Seção 4)
   const [searchTerm, setSearchTerm] = useState("");
+  const [boardFilter, setBoardFilter] = useState("all");
+  const [originContestFilter, setOriginContestFilter] = useState("all");
+  const [positionFilter, setPositionFilter] = useState("all");
   const [subjectFilter, setSubjectFilter] = useState("all");
   const [topicFilter, setTopicFilter] = useState("all");
-  const [boardFilter, setBoardFilter] = useState("all");
+  const [subtopicFilter, setSubtopicFilter] = useState("all");
   const [yearFilter, setYearFilter] = useState("all");
   const [difficultyFilter, setDifficultyFilter] = useState<"all" | QuestionDifficulty>("all");
+  const [provenanceFilter, setProvenanceFilter] = useState<"all" | DataProvenance>("all");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "unanswered" | "wrong" | "favorites" | "review"
   >("all");
   const [page, setPage] = useState(1);
 
-  const contestQuestions = useMemo(
-    () => db.questions.filter((q) => q.contestId === db.activeContestId),
-    [db.questions, db.activeContestId]
+  // Lê query string (?mode=aocp&topic=ctop-...) vindo de Assuntos & Equivalências
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get("mode");
+    const topicId = params.get("topic");
+    if (mode === "aocp") {
+      setViewMode("aocp_edital");
+    } else if (mode === "aocp_stats") {
+      setViewMode("aocp_stats");
+    }
+    if (topicId) {
+      const cTopic = db.canonicalTopics.find((t) => t.id === topicId);
+      if (cTopic) {
+        setTopicFilter(cTopic.name);
+      }
+    }
+  }, [db.canonicalTopics]);
+
+  const aocpEditalPool = useMemo(() => getAocpQuestionsForPmpeEdital(db), [db]);
+  const aocpAnalytics = useMemo(() => computeAocpAnalytics(db), [db]);
+
+  const baseQuestions = useMemo(() => {
+    if (viewMode === "aocp_edital") return aocpEditalPool;
+    return db.questions.filter((q) => q.contestId === db.activeContestId);
+  }, [viewMode, aocpEditalPool, db.questions, db.activeContestId]);
+
+  const availableSubjects = useMemo(() => {
+    const ids = new Set(baseQuestions.map((q) => q.canonicalSubjectId || q.subjectId));
+    const list: Array<{ id: string; name: string }> = [];
+    for (const id of ids) {
+      const cSub = db.canonicalSubjects.find((s) => s.id === id);
+      const sub = db.subjects.find((s) => s.id === id);
+      if (cSub) list.push({ id: cSub.id, name: cSub.name });
+      else if (sub) list.push({ id: sub.id, name: sub.name });
+    }
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  }, [baseQuestions, db.canonicalSubjects, db.subjects]);
+
+  const availableOriginContests = useMemo(
+    () =>
+      Array.from(
+        new Set(baseQuestions.map((q) => q.originContestName || q.originLabel.split("·")[0].trim()))
+      ).sort(),
+    [baseQuestions]
+  );
+
+  const availablePositions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          baseQuestions
+            .map((q) => q.originPositionName || "")
+            .filter(Boolean)
+        )
+      ).sort(),
+    [baseQuestions]
   );
 
   const availableTopics = useMemo(() => {
     const filtered =
       subjectFilter === "all"
-        ? contestQuestions
-        : contestQuestions.filter((q) => q.subjectId === subjectFilter);
+        ? baseQuestions
+        : baseQuestions.filter(
+            (q) => q.canonicalSubjectId === subjectFilter || q.subjectId === subjectFilter
+          );
     return Array.from(new Set(filtered.map((q) => q.topicName))).sort();
-  }, [contestQuestions, subjectFilter]);
+  }, [baseQuestions, subjectFilter]);
+
+  const availableSubtopics = useMemo(() => {
+    const filtered = baseQuestions.filter((q) => {
+      if (
+        subjectFilter !== "all" &&
+        q.canonicalSubjectId !== subjectFilter &&
+        q.subjectId !== subjectFilter
+      ) {
+        return false;
+      }
+      if (topicFilter !== "all" && q.topicName !== topicFilter) return false;
+      return Boolean(q.subtopicName);
+    });
+    return Array.from(new Set(filtered.map((q) => q.subtopicName!))).sort();
+  }, [baseQuestions, subjectFilter, topicFilter]);
 
   const availableYears = useMemo(
-    () => Array.from(new Set(contestQuestions.map((q) => q.year))).sort((a, b) => b - a),
-    [contestQuestions]
+    () => Array.from(new Set(baseQuestions.map((q) => q.year))).sort((a, b) => b - a),
+    [baseQuestions]
   );
 
   const answeredMap = useMemo(() => {
     const map = new Map<string, { lastCorrect: boolean; attempts: number }>();
-    db.userAnswers
-      .filter((a) => a.contestId === db.activeContestId)
-      .forEach((ans) => {
-        const cur = map.get(ans.questionId);
-        if (!cur) {
-          map.set(ans.questionId, { lastCorrect: ans.isCorrect, attempts: 1 });
-        } else {
-          cur.attempts += 1;
-        }
-      });
+    db.userAnswers.forEach((ans) => {
+      const cur = map.get(ans.questionId);
+      if (!cur) {
+        map.set(ans.questionId, { lastCorrect: ans.isCorrect, attempts: 1 });
+      } else {
+        cur.attempts += 1;
+      }
+    });
     return map;
-  }, [db.userAnswers, db.activeContestId]);
+  }, [db.userAnswers]);
 
   const filteredQuestions = useMemo(() => {
-    return contestQuestions.filter((q) => {
-      if (subjectFilter !== "all" && q.subjectId !== subjectFilter) return false;
-      if (topicFilter !== "all" && q.topicName !== topicFilter) return false;
+    return baseQuestions.filter((q) => {
       if (boardFilter !== "all" && q.examBoardId !== boardFilter) return false;
+      const originC = q.originContestName || q.originLabel.split("·")[0].trim();
+      if (originContestFilter !== "all" && originC !== originContestFilter) return false;
+      if (positionFilter !== "all" && (q.originPositionName || "") !== positionFilter) return false;
+      if (
+        subjectFilter !== "all" &&
+        q.canonicalSubjectId !== subjectFilter &&
+        q.subjectId !== subjectFilter
+      ) {
+        return false;
+      }
+      if (topicFilter !== "all" && q.topicName !== topicFilter) return false;
+      if (subtopicFilter !== "all" && (q.subtopicName || "") !== subtopicFilter) return false;
       if (yearFilter !== "all" && String(q.year) !== yearFilter) return false;
       if (difficultyFilter !== "all" && q.difficulty !== difficultyFilter) return false;
+      if (provenanceFilter !== "all" && q.provenance !== provenanceFilter) return false;
       if (statusFilter === "favorites" && !q.isFavorite) return false;
       if (statusFilter === "review" && !q.markedForReview) return false;
       if (statusFilter === "unanswered" && answeredMap.has(q.id)) return false;
@@ -97,18 +206,22 @@ export default function QuestoesPage() {
       }
       if (searchTerm.trim()) {
         const needle = searchTerm.toLowerCase();
-        const hay = `${q.code} ${q.statement} ${q.topicName} ${q.originLabel}`.toLowerCase();
+        const hay = `${q.code} ${q.statement} ${q.topicName} ${q.subtopicName ?? ""} ${q.originLabel} ${q.originContestName ?? ""}`.toLowerCase();
         if (!hay.includes(needle)) return false;
       }
       return true;
     });
   }, [
-    contestQuestions,
+    baseQuestions,
+    boardFilter,
+    originContestFilter,
+    positionFilter,
     subjectFilter,
     topicFilter,
-    boardFilter,
+    subtopicFilter,
     yearFilter,
     difficultyFilter,
+    provenanceFilter,
     statusFilter,
     searchTerm,
     answeredMap,
@@ -121,20 +234,38 @@ export default function QuestoesPage() {
     safePage * PAGE_SIZE
   );
 
+  function clearFilters() {
+    setSearchTerm("");
+    setBoardFilter("all");
+    setOriginContestFilter("all");
+    setPositionFilter("all");
+    setSubjectFilter("all");
+    setTopicFilter("all");
+    setSubtopicFilter("all");
+    setYearFilter("all");
+    setDifficultyFilter("all");
+    setProvenanceFilter("all");
+    setStatusFilter("all");
+    setPage(1);
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
-            RF03 & RF04 · Correção com Gabarito Validado
+          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+            RF03, RF04 & Banca Instituto AOCP Multi-concursos
           </span>
-          <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
-            Banco de Questões — {activeContest.shortName}
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
+            Banco de Questões —{" "}
+            {viewMode === "contest"
+              ? activeContest.shortName
+              : "Edital PMPE · Instituto AOCP"}
           </h1>
-          <p className="text-sm text-slate-500">
-            Todas as correções utilizam exclusivamente gabaritos oficiais validados no banco de
-            dados. Erros alimentam automaticamente seu Caderno de Erros e Revisão Inteligente.
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Pratique questões do concurso ativo ou filtre todos os assuntos do edital atual da PMPE
+            Oficial usando questões da banca Instituto AOCP de diversos concursos e anos.
           </p>
         </div>
         <Link
@@ -142,228 +273,582 @@ export default function QuestoesPage() {
           className="inline-flex items-center gap-2 rounded-xl bg-[#0F294A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#173B66] transition self-start sm:self-auto"
         >
           <BookOpenCheck className="h-4 w-4" />
-          Importar / Cadastrar Questões
+          Importar Provas Oficiais (PDF)
         </Link>
       </div>
 
-      {/* Filters Card */}
-      <section className="rounded-2xl bg-white p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600">
-            <Filter className="h-3.5 w-3.5 text-blue-700" />
-            Filtros de pesquisa ({filteredQuestions.length} questão(ões) encontrada(s))
+      {/* Seletor de Modo: Concurso Ativo vs Edital PMPE AOCP vs Estatísticas AOCP */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setViewMode("contest");
+            clearFilters();
+          }}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition cursor-pointer ${
+            viewMode === "contest"
+              ? "bg-[#0F294A] text-white shadow-xs"
+              : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+          }`}
+        >
+          <BookOpenCheck className="h-4 w-4" />
+          Concurso Ativo ({activeContest.shortName})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setViewMode("aocp_edital");
+            clearFilters();
+          }}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition cursor-pointer ${
+            viewMode === "aocp_edital"
+              ? "bg-amber-500 text-[#0F294A] shadow-xs"
+              : "bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-300"
+          }`}
+        >
+          <Compass className="h-4 w-4" />
+          Edital PMPE · Instituto AOCP Multi-concursos ({aocpEditalPool.length})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setViewMode("aocp_stats")}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition cursor-pointer ${
+            viewMode === "aocp_stats"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
+          }`}
+        >
+          <BarChart3 className="h-4 w-4" />
+          Estatísticas da Banca AOCP
+        </button>
+      </div>
+
+      {/* Aviso de Integridade e Procedência no modo AOCP */}
+      {viewMode !== "contest" && (
+        <div className="rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-4 flex items-start gap-3 text-xs text-amber-950 dark:text-amber-200">
+          <ShieldCheck className="h-5 w-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">
+              Integridade e Procedência das Questões Instituto AOCP (Multi-concursos)
+            </p>
+            <p className="leading-relaxed">
+              Este modo cruza o <strong>edital atual da PMPE Oficial</strong> com questões da banca
+              Instituto AOCP de diferentes concursos e anos ({aocpAnalytics.originContestsCount}{" "}
+              origens · {aocpAnalytics.yearsSpan}). Cada item exibe sua procedência explícita:{" "}
+              <strong>Oficial</strong> (provas oficiais importadas em PDF),{" "}
+              <strong>Revisado</strong> ou <strong>Gerado por IA</strong> (itens modelo estilo
+              AOCP criados para treino jurídico sem fabricar enunciados oficiais protegidos por
+              direitos autorais).
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchTerm("");
-              setSubjectFilter("all");
-              setTopicFilter("all");
-              setBoardFilter("all");
-              setYearFilter("all");
-              setDifficultyFilter("all");
-              setStatusFilter("all");
-              setPage(1);
-            }}
-            className="text-xs font-semibold text-slate-500 hover:text-blue-700 cursor-pointer"
-          >
-            Limpar filtros
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="relative">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Buscar enunciado, lei ou código..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 py-2 text-xs text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none"
-            />
-          </div>
-
-          <select
-            value={subjectFilter}
-            onChange={(e) => {
-              setSubjectFilter(e.target.value);
-              setTopicFilter("all");
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none"
-          >
-            <option value="all">Todas as disciplinas</option>
-            {activeSubjects.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={topicFilter}
-            onChange={(e) => {
-              setTopicFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none"
-          >
-            <option value="all">Todos os assuntos</option>
-            {availableTopics.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={boardFilter}
-            onChange={(e) => {
-              setBoardFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs text-slate-800 focus:border-blue-600 focus:bg-white focus:outline-none"
-          >
-            <option value="all">Todas as bancas</option>
-            {db.examBoards.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <select
-            value={yearFilter}
-            onChange={(e) => {
-              setYearFilter(e.target.value);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700"
-          >
-            <option value="all">Ano: Todos</option>
-            {availableYears.map((y) => (
-              <option key={y} value={String(y)}>
-                {y}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={difficultyFilter}
-            onChange={(e) => {
-              setDifficultyFilter(e.target.value as "all" | QuestionDifficulty);
-              setPage(1);
-            }}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700"
-          >
-            <option value="all">Dificuldade: Todas</option>
-            <option value="facil">Fácil</option>
-            <option value="media">Média</option>
-            <option value="dificil">Difícil</option>
-          </select>
-
-          <div className="flex flex-wrap gap-1.5 ml-auto">
-            {(
-              [
-                { id: "all", label: "Todas" },
-                { id: "unanswered", label: "Não respondidas" },
-                { id: "wrong", label: "Erradas" },
-                { id: "favorites", label: "Favoritas" },
-                { id: "review", label: "Para revisão" },
-              ] as const
-            ).map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.id);
-                  setPage(1);
-                }}
-                className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                  statusFilter === tab.id
-                    ? "bg-[#0F294A] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Questions List */}
-      {paginatedQuestions.length === 0 ? (
-        <div className="rounded-2xl bg-white p-10 text-center border border-slate-200">
-          <p className="text-sm font-semibold text-slate-700">
-            Nenhuma questão encontrada com os filtros atuais neste concurso.
-          </p>
-          <p className="text-xs text-slate-500 mt-1">
-            Altere os filtros acima ou cadastre novas questões na área Provas & Gabaritos.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-5">
-          {paginatedQuestions.map((question) => {
-            const subject = db.subjects.find((s) => s.id === question.subjectId);
-            const past = answeredMap.get(question.id);
-            return (
-              <QuestionCard
-                key={question.id}
-                question={question}
-                subjectName={subject?.name ?? "Disciplina"}
-                subjectColor={subject?.color ?? "#1D4ED8"}
-                pastStatus={past}
-                onAnswer={(selectedLetter, hadDifficulty) =>
-                  submitAnswer({ questionId: question.id, selectedLetter, hadDifficulty })
-                }
-                onToggleFavorite={() => toggleFavorite(question.id)}
-                onToggleReview={() => toggleMarkForReview(question.id)}
-                onCreateFlashcard={() =>
-                  addFlashcard({
-                    subjectId: question.subjectId,
-                    topicName: question.topicName,
-                    front: `[${question.code}] ${question.statement.slice(0, 220)}`,
-                    back: `Gabarito (${question.answerKey.correctLetter}): ${question.answerKey.explanation}`,
-                    legalBasis: question.answerKey.legalReference,
-                    provenance: "user_reviewed",
-                  })
-                }
-              />
-            );
-          })}
         </div>
       )}
 
-      {/* Pagination (RNF02) */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between rounded-2xl bg-white px-5 py-3 border border-slate-200">
-          <span className="text-xs text-slate-600">
-            Página <strong>{safePage}</strong> de <strong>{totalPages}</strong> ({filteredQuestions.length} questões)
-          </span>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={safePage <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-            >
-              <ChevronLeft className="h-4 w-4" /> Anterior
-            </button>
-            <button
-              type="button"
-              disabled={safePage >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
-            >
-              Próxima <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+      {/* ===================================================================== */}
+      {/* VIEW 3: ESTATÍSTICAS DA BANCA INSTITUTO AOCP (Seção 4)                */}
+      {/* ===================================================================== */}
+      {viewMode === "aocp_stats" ? (
+        <div className="space-y-6">
+          {/* KPIs AOCP */}
+          <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800">
+              <div className="text-xs font-semibold text-slate-500">Questões AOCP no Edital PMPE</div>
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
+                {aocpAnalytics.totalQuestions}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">
+                {aocpAnalytics.officialCount} oficiais · {aocpAnalytics.aiModelCount} modelo IA
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800">
+              <div className="text-xs font-semibold text-slate-500">Concursos de Origem & Anos</div>
+              <div className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
+                {aocpAnalytics.originContestsCount} origens
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">Período: {aocpAnalytics.yearsSpan}</div>
+            </div>
+            <div className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800">
+              <div className="text-xs font-semibold text-slate-500">Seu Aproveitamento na AOCP</div>
+              <div className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
+                {aocpAnalytics.studentAccuracy}%
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">
+                {aocpAnalytics.studentCorrectCount} acertos · {aocpAnalytics.studentWrongCount} erros
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800">
+              <div className="text-xs font-semibold text-slate-500">Dificuldades Recorrentes</div>
+              <div className="text-2xl font-extrabold text-rose-700 dark:text-rose-400 mt-1 tabular-nums">
+                {aocpAnalytics.recurringDifficulties.length}
+              </div>
+              <div className="text-[11px] text-slate-500 mt-1">Assuntos com erros na banca</div>
+            </div>
+          </section>
+
+          {/* Gráfico de Frequência + Características de Formulação */}
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 p-5 border border-slate-200/80 dark:border-slate-800">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Assuntos Mais Cobrados na Base Instituto AOCP (Edital PMPE)
+              </h2>
+              <p className="text-xs text-slate-500 mb-4">
+                Calculado dinamicamente a partir das questões disponíveis e validadas
+              </p>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={aocpAnalytics.byTopic.slice(0, 8).map((t) => ({
+                      name: t.topicName.length > 26 ? `${t.topicName.slice(0, 26)}…` : t.topicName,
+                      count: t.questionCount,
+                      color: t.subjectColor,
+                    }))}
+                    layout="vertical"
+                    margin={{ top: 4, right: 16, left: 6, bottom: 4 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                    <XAxis type="number" tick={{ fontSize: 11 }} />
+                    <YAxis type="category" dataKey="name" width={165} tick={{ fontSize: 11 }} />
+                    <Tooltip formatter={(v) => [`${v} questão(ões)`, "Frequência"]} />
+                    <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={18}>
+                      {aocpAnalytics.byTopic.slice(0, 8).map((t) => (
+                        <Cell key={t.canonicalTopicId} fill={t.subjectColor} />
+                      ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 p-5 border border-slate-200/80 dark:border-slate-800 space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-indigo-600" />
+                  Características de Formulação — AOCP
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Padrões observados nos enunciados e alternativas da base AOCP
+                </p>
+              </div>
+              <div className="space-y-2.5">
+                {aocpAnalytics.formulationCharacteristics.map((c) => (
+                  <div key={c.tag} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{c.tag}</span>
+                      <span className="font-mono-num text-slate-500">
+                        {c.count} q ({c.percent}%)
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-indigo-600"
+                        style={{ width: `${c.percent}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {aocpAnalytics.recurringDifficulties.length > 0 && (
+                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="text-xs font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+                    <AlertTriangle className="h-3.5 w-3.5" /> Dificuldades recorrentes na AOCP
+                  </div>
+                  {aocpAnalytics.recurringDifficulties.map((d) => (
+                    <div
+                      key={d.topicName}
+                      className="rounded-xl bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900 px-3 py-2 text-xs flex items-center justify-between gap-2"
+                    >
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                        {d.subjectName}: {d.topicName}
+                      </span>
+                      <span className="font-bold text-rose-700 dark:text-rose-300 shrink-0">
+                        {d.wrongCount} erro(s) ({d.accuracy}%)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Tabela Desempenho da Estudante por Assunto na AOCP */}
+          <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
+              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                Desempenho por Assunto na Banca Instituto AOCP
+              </h2>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-slate-500">
+                    <th className="py-3 px-4 font-bold">Disciplina / Assunto</th>
+                    <th className="py-3 px-4 font-bold">Questões AOCP</th>
+                    <th className="py-3 px-4 font-bold">Concursos de Origem</th>
+                    <th className="py-3 px-4 font-bold">Respondidas</th>
+                    <th className="py-3 px-4 font-bold">Aproveitamento</th>
+                    <th className="py-3 px-4 font-bold text-right">Praticar</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {aocpAnalytics.byTopic.map((row) => (
+                    <tr key={row.canonicalTopicId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: row.subjectColor }}
+                          />
+                          <span className="font-bold text-slate-900 dark:text-slate-100">
+                            {row.subjectName}
+                          </span>
+                        </div>
+                        <div className="text-slate-600 dark:text-slate-300 mt-0.5">{row.topicName}</div>
+                      </td>
+                      <td className="py-3 px-4 tabular-nums">
+                        <strong>{row.questionCount}</strong> ({row.frequencyPercent}%)
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap gap-1">
+                          {row.originContests.map((oc) => (
+                            <span
+                              key={oc}
+                              className="rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:text-slate-300"
+                            >
+                              {oc}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 tabular-nums">
+                        {row.answeredCount > 0 ? (
+                          <span>
+                            {row.correctCount}✓ · {row.wrongCount}✗
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Não praticado</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-bold tabular-nums">
+                        {row.accuracy !== null ? (
+                          <span
+                            className={
+                              row.accuracy >= 80
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : row.accuracy >= 70
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-rose-600 dark:text-rose-400"
+                            }
+                          >
+                            {row.accuracy}%
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setViewMode("aocp_edital");
+                            setTopicFilter(row.topicName);
+                            setPage(1);
+                          }}
+                          className="rounded-lg bg-[#0F294A] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                        >
+                          Treinar
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
+      ) : (
+        /* ===================================================================== */
+        /* VIEWS 1 & 2: FILTROS COMPLETOS + LISTA DE QUESTÕES                    */
+        /* ===================================================================== */
+        <>
+          <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <Filter className="h-3.5 w-3.5 text-blue-700 dark:text-blue-400" />
+                Filtros avançados ({filteredQuestions.length} questão(ões) encontrada(s))
+              </div>
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-xs font-semibold text-slate-500 hover:text-blue-700 cursor-pointer"
+              >
+                Limpar filtros
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="relative">
+                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={searchTerm}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="Buscar enunciado, lei, origem ou código..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 pl-9 pr-3 py-2 text-xs"
+                />
+              </div>
+
+              <select
+                value={boardFilter}
+                onChange={(e) => {
+                  setBoardFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
+              >
+                <option value="all">Banca: Todas</option>
+                {db.examBoards.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={originContestFilter}
+                onChange={(e) => {
+                  setOriginContestFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
+              >
+                <option value="all">Concurso de origem: Todos</option>
+                {availableOriginContests.map((oc) => (
+                  <option key={oc} value={oc}>
+                    {oc}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={positionFilter}
+                onChange={(e) => {
+                  setPositionFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
+              >
+                <option value="all">Cargo: Todos</option>
+                {availablePositions.map((pos) => (
+                  <option key={pos} value={pos}>
+                    {pos}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={subjectFilter}
+                onChange={(e) => {
+                  setSubjectFilter(e.target.value);
+                  setTopicFilter("all");
+                  setSubtopicFilter("all");
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
+              >
+                <option value="all">Disciplina: Todas</option>
+                {availableSubjects.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={topicFilter}
+                onChange={(e) => {
+                  setTopicFilter(e.target.value);
+                  setSubtopicFilter("all");
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
+              >
+                <option value="all">Assunto: Todos</option>
+                {availableTopics.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={subtopicFilter}
+                onChange={(e) => {
+                  setSubtopicFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
+              >
+                <option value="all">Subassunto: Todos</option>
+                {availableSubtopics.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={yearFilter}
+                onChange={(e) => {
+                  setYearFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 px-3 py-2 text-xs"
+              >
+                <option value="all">Ano: Todos</option>
+                {availableYears.map((y) => (
+                  <option key={y} value={String(y)}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <select
+                value={difficultyFilter}
+                onChange={(e) => {
+                  setDifficultyFilter(e.target.value as "all" | QuestionDifficulty);
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs"
+              >
+                <option value="all">Dificuldade: Todas</option>
+                <option value="facil">Fácil</option>
+                <option value="media">Média</option>
+                <option value="dificil">Difícil</option>
+              </select>
+
+              <select
+                value={provenanceFilter}
+                onChange={(e) => {
+                  setProvenanceFilter(e.target.value as "all" | DataProvenance);
+                  setPage(1);
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs"
+              >
+                <option value="all">Procedência: Todas</option>
+                <option value="official">Somente Oficiais</option>
+                <option value="user_reviewed">Revisadas pela usuária</option>
+                <option value="ai_generated">Modelo gerado por IA</option>
+              </select>
+
+              <div className="flex flex-wrap gap-1.5 ml-auto">
+                {(
+                  [
+                    { id: "all", label: "Todas" },
+                    { id: "unanswered", label: "Não respondidas" },
+                    { id: "wrong", label: "Erradas" },
+                    { id: "favorites", label: "Favoritas" },
+                    { id: "review", label: "Para revisão" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(tab.id);
+                      setPage(1);
+                    }}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                      statusFilter === tab.id
+                        ? "bg-[#0F294A] text-white"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Questions List */}
+          {paginatedQuestions.length === 0 ? (
+            <div className="rounded-2xl bg-white dark:bg-slate-900 p-10 text-center border border-slate-200 dark:border-slate-800">
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                Nenhuma questão encontrada com os filtros atuais.
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Altere os filtros acima ou importe provas oficiais PDF na área Provas & Gabaritos.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {paginatedQuestions.map((question) => {
+                const cSub = db.canonicalSubjects.find((s) => s.id === question.canonicalSubjectId);
+                const subject = db.subjects.find((s) => s.id === question.subjectId);
+                const past = answeredMap.get(question.id);
+                return (
+                  <QuestionCard
+                    key={question.id}
+                    question={question}
+                    subjectName={cSub?.name ?? subject?.name ?? "Disciplina"}
+                    subjectColor={cSub?.color ?? subject?.color ?? "#1D4ED8"}
+                    pastStatus={past}
+                    onAnswer={(selectedLetter, hadDifficulty) =>
+                      submitAnswer({ questionId: question.id, selectedLetter, hadDifficulty })
+                    }
+                    onToggleFavorite={() => toggleFavorite(question.id)}
+                    onToggleReview={() => toggleMarkForReview(question.id)}
+                    onCreateFlashcard={() =>
+                      addFlashcard({
+                        subjectId: question.subjectId,
+                        topicName: question.topicName,
+                        front: `[${question.code}] ${question.statement.slice(0, 220)}`,
+                        back: `Gabarito (${question.answerKey.correctLetter}): ${question.answerKey.explanation}`,
+                        legalBasis: question.answerKey.legalReference,
+                        provenance: "user_reviewed",
+                      })
+                    }
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between rounded-2xl bg-white dark:bg-slate-900 px-5 py-3 border border-slate-200 dark:border-slate-800">
+              <span className="text-xs text-slate-600 dark:text-slate-300">
+                Página <strong>{safePage}</strong> de <strong>{totalPages}</strong> (
+                {filteredQuestions.length} questões)
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" /> Anterior
+                </button>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
+                >
+                  Próxima <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
@@ -408,11 +893,11 @@ function QuestionCard({
   }
 
   return (
-    <article className="rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden">
+    <article className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
       {/* Top Meta Strip */}
-      <div className="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono-num text-xs font-bold text-[#0F294A] bg-white px-2.5 py-1 rounded-lg border border-slate-200">
+          <span className="font-mono-num text-xs font-bold text-[#0F294A] dark:text-blue-200 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
             {question.code}
           </span>
           <span
@@ -421,7 +906,9 @@ function QuestionCard({
           >
             {subjectName}
           </span>
-          <span className="text-xs font-medium text-slate-600">{question.originLabel}</span>
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            {question.originLabel}
+          </span>
           <ValidationStatusTag status={question.validationStatus} />
           <ProvenanceTag provenance={question.provenance} />
         </div>
@@ -467,19 +954,33 @@ function QuestionCard({
 
       {/* Body */}
       <div className="p-5 space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-          <span className="font-semibold text-slate-700">Assunto:</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+          <span className="font-semibold text-slate-700 dark:text-slate-200">Assunto:</span>
           <span>{question.topicName}</span>
+          {question.subtopicName && (
+            <>
+              <span>→</span>
+              <span className="font-semibold text-blue-700 dark:text-blue-400">
+                {question.subtopicName}
+              </span>
+            </>
+          )}
+          {question.originPositionName && (
+            <>
+              <span>·</span>
+              <span>Cargo: {question.originPositionName}</span>
+            </>
+          )}
           <span>·</span>
-          <span className="capitalize">
+          <span>
             Dificuldade:{" "}
             <strong
               className={
                 question.difficulty === "dificil"
-                  ? "text-rose-700"
+                  ? "text-rose-700 dark:text-rose-400"
                   : question.difficulty === "media"
-                  ? "text-amber-700"
-                  : "text-emerald-700"
+                  ? "text-amber-700 dark:text-amber-400"
+                  : "text-emerald-700 dark:text-emerald-400"
               }
             >
               {question.difficulty === "facil"
@@ -491,7 +992,7 @@ function QuestionCard({
           </span>
         </div>
 
-        <p className="text-sm sm:text-[15px] text-slate-900 leading-relaxed font-medium">
+        <p className="text-sm sm:text-[15px] text-slate-900 dark:text-slate-100 leading-relaxed font-medium">
           {question.statement}
         </p>
 
@@ -503,13 +1004,17 @@ function QuestionCard({
             const isWrongSelected = result && isSelected && !result.isCorrect;
             const isStruck = !!struck[alt.letter];
 
-            let borderClass = "border-slate-200 hover:border-blue-300 hover:bg-blue-50/30";
+            let borderClass =
+              "border-slate-200 dark:border-slate-700 hover:border-blue-300 hover:bg-blue-50/30 dark:hover:bg-slate-800/70";
             if (isCorrectLetter) {
-              borderClass = "border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/30";
+              borderClass =
+                "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/50 ring-1 ring-emerald-500/30";
             } else if (isWrongSelected) {
-              borderClass = "border-rose-400 bg-rose-50/70 ring-1 ring-rose-400/30";
+              borderClass =
+                "border-rose-400 bg-rose-50/70 dark:bg-rose-950/50 ring-1 ring-rose-400/30";
             } else if (isSelected) {
-              borderClass = "border-blue-600 bg-blue-50/60 ring-1 ring-blue-600/20";
+              borderClass =
+                "border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 ring-1 ring-blue-600/20";
             }
 
             return (
@@ -531,14 +1036,16 @@ function QuestionCard({
                         ? "bg-rose-600 text-white"
                         : isSelected
                         ? "bg-[#0F294A] text-white"
-                        : "bg-slate-100 text-slate-700"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                     }`}
                   >
                     {alt.letter}
                   </span>
                   <span
                     className={`text-xs sm:text-sm leading-relaxed ${
-                      isStruck ? "line-through text-slate-400" : "text-slate-800"
+                      isStruck
+                        ? "line-through text-slate-400"
+                        : "text-slate-800 dark:text-slate-100"
                     }`}
                   >
                     {alt.content}
@@ -553,8 +1060,8 @@ function QuestionCard({
                     title="Riscar alternativa (eliminação)"
                     className={`rounded-lg p-1.5 shrink-0 transition cursor-pointer ${
                       isStruck
-                        ? "bg-slate-200 text-slate-700"
-                        : "text-slate-300 hover:text-slate-600 hover:bg-slate-100"
+                        ? "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                        : "text-slate-300 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
                     }`}
                   >
                     <Scissors className="h-3.5 w-3.5" />
@@ -568,7 +1075,7 @@ function QuestionCard({
         {/* Action bar before answer */}
         {!result ? (
           <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={hadDifficulty}
@@ -589,7 +1096,7 @@ function QuestionCard({
           </div>
         ) : (
           /* RF04 — Painel de Correção e Explicação Confiável */
-          <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5 space-y-4">
+          <div className="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/70 p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 {result.isCorrect ? (
@@ -600,41 +1107,43 @@ function QuestionCard({
                 <div>
                   <div
                     className={`text-sm font-extrabold ${
-                      result.isCorrect ? "text-emerald-800" : "text-rose-800"
+                      result.isCorrect
+                        ? "text-emerald-800 dark:text-emerald-300"
+                        : "text-rose-800 dark:text-rose-300"
                     }`}
                   >
                     {result.isCorrect
                       ? "Parabéns! Resposta correta."
                       : "Resposta incorreta — registrada automaticamente no Caderno de Erros."}
                   </div>
-                  <div className="text-xs text-slate-600">
-                    Sua escolha: <strong>({selected})</strong> · Gabarito oficial validado:{" "}
-                    <strong className="text-emerald-700">({result.correctLetter})</strong>
+                  <div className="text-xs text-slate-600 dark:text-slate-300">
+                    Sua escolha: <strong>({selected})</strong> · Gabarito validado:{" "}
+                    <strong className="text-emerald-700 dark:text-emerald-400">
+                      ({result.correctLetter})
+                    </strong>
                   </div>
                 </div>
               </div>
 
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 px-3 py-1 text-[11px] font-bold text-emerald-900">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/70 px-3 py-1 text-[11px] font-bold text-emerald-900 dark:text-emerald-200">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {question.answerKey.validatedBy}
               </span>
             </div>
 
-            {/* Explicação oficial */}
-            <div className="rounded-xl bg-white p-4 border border-slate-200/80 space-y-2">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#0F294A]">
+            <div className="rounded-xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-700 space-y-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#0F294A] dark:text-blue-300">
                 Explicação da resposta correta
               </div>
-              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
                 {question.answerKey.explanation}
               </p>
             </div>
 
-            {/* Fundamentação legal / bibliográfica */}
             {(question.answerKey.legalReference || question.answerKey.bibliographicReference) && (
-              <div className="rounded-xl bg-blue-50/70 p-3.5 border border-blue-200/70 flex items-start gap-2.5">
-                <Scale className="h-4 w-4 text-blue-700 shrink-0 mt-0.5" />
-                <div className="text-xs text-blue-950 space-y-1">
+              <div className="rounded-xl bg-blue-50/70 dark:bg-blue-950/40 p-3.5 border border-blue-200/70 dark:border-blue-800 flex items-start gap-2.5">
+                <Scale className="h-4 w-4 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-blue-950 dark:text-blue-200 space-y-1">
                   {question.answerKey.legalReference && (
                     <p>
                       <strong>Fundamentação legal / jurisprudência:</strong>{" "}
@@ -651,12 +1160,11 @@ function QuestionCard({
               </div>
             )}
 
-            {/* Justificativa das alternativas incorretas */}
             <div>
               <button
                 type="button"
                 onClick={() => setShowWrongDetails((v) => !v)}
-                className="text-xs font-bold text-slate-700 hover:text-blue-700 mb-2 cursor-pointer"
+                className="text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-blue-700 mb-2 cursor-pointer"
               >
                 {showWrongDetails ? "▾" : "▸"} Justificativa detalhada de cada alternativa
               </button>
@@ -667,8 +1175,8 @@ function QuestionCard({
                       key={alt.letter}
                       className={`rounded-xl px-3 py-2 text-xs ${
                         alt.letter === question.answerKey.correctLetter
-                          ? "bg-emerald-50 text-emerald-900 border border-emerald-200/70"
-                          : "bg-white text-slate-700 border border-slate-200/70"
+                          ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200 border border-emerald-200/70 dark:border-emerald-800"
+                          : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700"
                       }`}
                     >
                       <strong className="mr-1.5">({alt.letter})</strong>
@@ -679,15 +1187,13 @@ function QuestionCard({
               )}
             </div>
 
-            {/* Recomendação de revisão */}
-            <div className="rounded-xl bg-amber-50/80 border border-amber-200/80 p-3 flex items-start gap-2 text-xs text-amber-950">
-              <Flag className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+            <div className="rounded-xl bg-amber-50/80 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800 p-3 flex items-start gap-2 text-xs text-amber-950 dark:text-amber-200">
+              <Flag className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
               <div>
                 <strong>Recomendação de revisão:</strong> {question.reviewRecommendation}
               </div>
             </div>
 
-            {/* Post-answer quick actions */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 type="button"
@@ -696,7 +1202,7 @@ function QuestionCard({
                   onCreateFlashcard();
                   setFlashcardCreated(true);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:text-emerald-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 disabled:text-emerald-700 cursor-pointer"
               >
                 <Layers className="h-3.5 w-3.5" />
                 {flashcardCreated ? "Flashcard criado!" : "Transformar em Flashcard"}
