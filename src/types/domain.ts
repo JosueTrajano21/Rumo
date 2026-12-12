@@ -18,7 +18,6 @@ export interface UserProfile {
   email: string;
   fullName: string;
   displayName: string;
-  passwordHash: string;
   targetContestId: string;
   dailyHoursGoal: number;
   dailyQuestionsGoal: number;
@@ -409,11 +408,18 @@ export interface TimerState {
 }
 
 export interface AiSettings {
-  mode: "local_grounded" | "external_api";
-  provider: "gemini" | "openai";
-  apiKey: string;
+  mode: "local_grounded" | "backend_edge";
   model: string;
-  apiCallsCount: number;
+}
+
+export interface PersistedAiMessage {
+  id: string;
+  role: "user" | "assistant";
+  agentRole: "professor" | "analista" | "assistente";
+  content: string;
+  sources?: string[];
+  timestamp: string;
+  backendModel?: string;
 }
 
 export interface AppDatabase {
@@ -443,6 +449,7 @@ export interface AppDatabase {
   editalDocuments: EditalDocument[];
   questionClassifications: QuestionClassification[];
   studyRecommendations: StudyRecommendation[];
+  aiChatHistory?: PersistedAiMessage[];
   timer: TimerState;
   aiSettings: AiSettings;
 }

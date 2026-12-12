@@ -1,0 +1,24 @@
+# Configuração local / referência de projeto Supabase (Rumo ao QOPM)
+# Desabilita cadastro público e reforça autenticação privada para usuária autorizada
+
+project_id = "rumo-ao-qopm"
+
+[auth]
+enabled = true
+site_url = "https://rumo-ao-qopm-emy.netlify.app"
+additional_redirect_urls = [
+  "https://rumo-ao-qopm-emy.netlify.app/redefinir-senha/",
+  "http://localhost:3000/redefinir-senha/"
+]
+enable_signup = false
+minimum_password_length = 10
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enable_signup = false
+double_confirm_changes = true
+enable_confirmations = true
+secure_password_change = true
+
+[functions.ai-tutor]
+verify_jwt = true

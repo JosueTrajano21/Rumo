@@ -2,19 +2,24 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   BarChart2,
   BookOpen,
   Brain,
   Check,
   Compass,
+  Loader2,
   Send,
-  Settings,
   ShieldCheck,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { AiChatMessage, AiRole, generateGroundedAiReply } from "@/lib/aiEngine";
+import { AiRole, generateGroundedAiReply } from "@/lib/aiEngine";
+import { getSupabaseClient } from "@/lib/supabaseClient";
+import { invokeBackendAiTutor } from "@/lib/supabaseSync";
+import { PersistedAiMessage } from "@/types/domain";
 
 const ROLE_CONFIG: Record<
   AiRole,
@@ -58,14 +63,26 @@ const ROLE_CONFIG: Record<
 };
 
 export default function IaPage() {
-  const { db, activeContest, approveRecommendation, rejectRecommendation, updateAiSettings } =
-    useApp();
+  const {
+    db,
+    supabaseReady,
+    cloudAiUsage,
+    activeContest,
+    approveRecommendation,
+    rejectRecommendation,
+    updateAiSettings,
+    appendAiMessages,
+    clearAiChatHistory,
+    refreshAiUsage,
+  } = useApp();
 
   const [role, setRole] = useState<AiRole>("professor");
   const [selectedQuestionId, setSelectedQuestionId] = useState<string>("");
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<AiChatMessage[]>([]);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [statusNotice, setStatusNotice] = useState("");
+
+  const messages = db.aiChatHistory ?? [];
 
   const contestQuestions = useMemo(
     () => db.questions.filter((q) => q.contestId === db.activeContestId),
@@ -80,7 +97,7 @@ export default function IaPage() {
     [db.studyRecommendations, db.activeContestId]
   );
 
-  // Lê ?q=<questionId> caso a usuária tenha clicado em "Perguntar ao Professor Virtual" no Banco de Questões
+  // Lê ?q=<questionId> caso a usuária venha do Banco de Questões
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -90,8 +107,13 @@ export default function IaPage() {
       if (found) {
         setRole("professor");
         setSelectedQuestionId(found.id);
-        const reply = generateGroundedAiReply("professor", `Explique a questão ${found.code}`, db, found);
-        setMessages([
+        const reply = generateGroundedAiReply(
+          "professor",
+          `Explique a questão ${found.code}`,
+          db,
+          found
+        );
+        appendAiMessages([
           {
             id: `u-${Date.now()}`,
             role: "user",
@@ -113,30 +135,73 @@ export default function IaPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function sendPrompt(text: string) {
+  async function sendPrompt(text: string) {
     const clean = text.trim();
-    if (!clean) return;
-    const questionObj = contestQuestions.find((q) => q.id === selectedQuestionId);
-    const reply = generateGroundedAiReply(role, clean, db, questionObj);
+    if (!clean || sending) return;
 
-    const userMsg: AiChatMessage = {
+    setSending(true);
+    setStatusNotice("");
+    const questionObj = contestQuestions.find((q) => q.id === selectedQuestionId);
+    const groundedLocal = generateGroundedAiReply(role, clean, db, questionObj);
+
+    const userMsg: PersistedAiMessage = {
       id: `u-${Date.now()}`,
       role: "user",
       agentRole: role,
       content: clean,
       timestamp: new Date().toISOString(),
     };
-    const botMsg: AiChatMessage = {
+
+    let finalContent = groundedLocal.content;
+    let finalSources = groundedLocal.sources;
+    let backendModel: string | undefined;
+
+    // Chamadas com credenciais privadas ocorrem EXCLUSIVAMENTE na Supabase Edge Function (Seção 3)
+    if (db.aiSettings.mode === "backend_edge") {
+      const client = getSupabaseClient();
+      if (client) {
+        const edgeRes = await invokeBackendAiTutor(client, {
+          agentRole: role,
+          prompt: clean,
+          contestName: activeContest.name,
+          groundedContext: groundedLocal.content,
+        });
+
+        if (edgeRes.ok) {
+          finalContent = edgeRes.content;
+          backendModel = edgeRes.model;
+          finalSources = [
+            `Backend Edge Function (${edgeRes.model} · cota compartilhada)`,
+            ...groundedLocal.sources,
+          ];
+          void refreshAiUsage();
+        } else {
+          setStatusNotice(
+            edgeRes.rateLimited
+              ? `${edgeRes.error} Respondido pelo Motor Analítico Local (custo zero).`
+              : `${edgeRes.error} Utilizado o Motor Analítico Local Fundamentado como contingência segura.`
+          );
+        }
+      } else {
+        setStatusNotice(
+          "Edge Function Supabase ainda não configurada neste ambiente — respondido pelo Motor Analítico Local (custo zero)."
+        );
+      }
+    }
+
+    const botMsg: PersistedAiMessage = {
       id: `a-${Date.now() + 1}`,
       role: "assistant",
       agentRole: role,
-      content: reply.content,
-      sources: reply.sources,
+      content: finalContent,
+      sources: finalSources,
       timestamp: new Date().toISOString(),
+      backendModel,
     };
 
-    setMessages((prev) => [...prev, userMsg, botMsg]);
+    appendAiMessages([userMsg, botMsg]);
     setInput("");
+    setSending(false);
   }
 
   const activeCfg = ROLE_CONFIG[role];
@@ -145,87 +210,85 @@ export default function IaPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
-            RF14 & RNF04 · IA Fundamentada em Dados Reais
+          <span className="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+            RF14 & Segurança · IA no Backend com Limites de Consumo
           </span>
-          <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
             Inteligência Artificial — {activeContest.shortName}
           </h1>
-          <p className="text-sm text-slate-500">
-            Consulta exclusivamente seu banco real e gabaritos validados, sinalizando claramente
-            quando não houver dados suficientes.
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Credenciais privadas permanecem isoladas na Supabase Edge Function — nenhuma chave de IA
+            é armazenada ou exposta no navegador.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSettingsOpen((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 self-start cursor-pointer"
-        >
-          <Settings className="h-4 w-4 text-slate-500" />
-          Motor IA ({db.aiSettings.mode === "local_grounded" ? "Local · Custo Zero" : "API Externa"})
-        </button>
+        {/* Seletor de modo sem campo de chave individual (Seção 3) */}
+        <div className="inline-flex rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-1 self-start">
+          <button
+            type="button"
+            onClick={() => updateAiSettings({ mode: "local_grounded" })}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              db.aiSettings.mode === "local_grounded"
+                ? "bg-[#0F294A] text-white"
+                : "text-slate-600 dark:text-slate-300"
+            }`}
+          >
+            Motor Local (Custo Zero)
+          </button>
+          <button
+            type="button"
+            onClick={() => updateAiSettings({ mode: "backend_edge" })}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+              db.aiSettings.mode === "backend_edge"
+                ? "bg-indigo-600 text-white"
+                : "text-slate-600 dark:text-slate-300"
+            }`}
+          >
+            IA Compartilhada (Edge)
+          </button>
+        </div>
       </div>
 
-      {/* Painel Opcional de Consumo & Configuração API (RNF04) */}
-      {settingsOpen && (
-        <section className="rounded-2xl bg-white p-5 border border-indigo-200 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-slate-900">
-              Monitoramento de Consumo & Configuração de IA (RNF04)
-            </h2>
-            <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-              Chamadas externas pagas: {db.aiSettings.apiCallsCount}
-            </span>
+      {/* Painel de Governança, Limites e Custos (somente leitura no frontend) */}
+      <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
+          <Activity className="h-4 w-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+          <div>
+            <strong>Governança de Consumo (Backend):</strong>{" "}
+            {cloudAiUsage ? (
+              <span>
+                Hoje: <strong>{cloudAiUsage.todayCount}/{cloudAiUsage.dailyRequestLimit}</strong>{" "}
+                chamadas · Mês:{" "}
+                <strong>{cloudAiUsage.monthCount}/{cloudAiUsage.monthlyRequestLimit}</strong> ·{" "}
+                {cloudAiUsage.monthTokens.toLocaleString("pt-BR")} tokens · Custo estimado:{" "}
+                <strong>
+                  US$ {cloudAiUsage.monthCostUsd.toFixed(4)} / US${" "}
+                  {cloudAiUsage.monthlyCostCapUsd.toFixed(2)}
+                </strong>
+              </span>
+            ) : supabaseReady ? (
+              <span>
+                Limite padrão ativo no backend: 25 chamadas/dia · 400/mês · teto US$ 2,00/mês
+                (chave compartilhada segura em Edge Function).
+              </span>
+            ) : (
+              <span>
+                Motor Local Fundamentado ativo (US$ 0,00). Ao publicar a Edge Function{" "}
+                <code>ai-tutor</code> no Supabase, os limites e custos serão monitorados aqui em
+                tempo real.
+              </span>
+            )}
           </div>
-          <p className="text-xs text-slate-600">
-            Por padrão, a plataforma utiliza o <strong>Motor Analítico Local Fundamentado</strong>{" "}
-            (100% gratuito, sem consumo de créditos e fiel ao banco validado). Opcionalmente, você
-            pode configurar uma chave pessoal para uso futuro de API externa.
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Modo de operação</label>
-              <select
-                value={db.aiSettings.mode}
-                onChange={(e) =>
-                  updateAiSettings({
-                    mode: e.target.value as "local_grounded" | "external_api",
-                  })
-                }
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-              >
-                <option value="local_grounded">Motor Local Fundamentado (Gratuito)</option>
-                <option value="external_api">API Externa Opcional (BYOK)</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Provedor</label>
-              <select
-                value={db.aiSettings.provider}
-                onChange={(e) =>
-                  updateAiSettings({ provider: e.target.value as "gemini" | "openai" })
-                }
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-              >
-                <option value="gemini">Google Gemini</option>
-                <option value="openai">OpenAI</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Chave API (salva apenas no navegador)
-              </label>
-              <input
-                type="password"
-                value={db.aiSettings.apiKey}
-                onChange={(e) => updateAiSettings({ apiKey: e.target.value })}
-                placeholder="Opcional — deixe vazio para modo gratuito"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-              />
-            </div>
-          </div>
-        </section>
+        </div>
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+          <ShieldCheck className="h-3.5 w-3.5" /> Zero chaves no navegador
+        </span>
+      </section>
+
+      {statusNotice && (
+        <div className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-4 py-2.5 text-xs font-medium text-amber-950 dark:text-amber-200">
+          {statusNotice}
+        </div>
       )}
 
       {/* Role Selector (3 Funções RF14) */}
@@ -242,20 +305,20 @@ export default function IaPage() {
               className={`rounded-2xl p-4 text-left border transition cursor-pointer ${
                 active
                   ? "bg-[#0F294A] text-white border-[#0F294A] shadow-md"
-                  : "bg-white text-slate-800 border-slate-200 hover:border-blue-300"
+                  : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-800 hover:border-blue-300"
               }`}
             >
               <div className="flex items-center gap-2.5 mb-1.5">
                 <div
                   className={`h-8 w-8 rounded-xl flex items-center justify-center ${
-                    active ? "bg-amber-400 text-[#0F294A]" : "bg-indigo-50 text-indigo-700"
+                    active ? "bg-amber-400 text-[#0F294A]" : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                 </div>
                 <span className="text-sm font-bold">{cfg.title}</span>
               </div>
-              <p className={`text-xs leading-relaxed ${active ? "text-blue-100" : "text-slate-500"}`}>
+              <p className={`text-xs leading-relaxed ${active ? "text-blue-100" : "text-slate-500 dark:text-slate-400"}`}>
                 {cfg.subtitle}
               </p>
             </button>
@@ -265,40 +328,49 @@ export default function IaPage() {
 
       {/* Main Split: Chat + Recommendations Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Chat Column */}
-        <section className="lg:col-span-8 rounded-2xl bg-white border border-slate-200/90 shadow-xs flex flex-col min-h-[540px] overflow-hidden">
-          {/* Context Bar */}
-          <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
-              <Brain className="h-4 w-4 text-indigo-600" />
+        <section className="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs flex flex-col min-h-[540px] overflow-hidden">
+          <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
+              <Brain className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               Modo ativo: {activeCfg.title}
             </div>
-            {role === "professor" && (
-              <select
-                value={selectedQuestionId}
-                onChange={(e) => setSelectedQuestionId(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 max-w-xs"
-              >
-                <option value="">Vincular questão específica (opcional)</option>
-                {contestQuestions.map((q) => (
-                  <option key={q.id} value={q.id}>
-                    {q.code} — {q.topicName.slice(0, 38)}
-                  </option>
-                ))}
-              </select>
-            )}
+            <div className="flex items-center gap-2">
+              {role === "professor" && (
+                <select
+                  value={selectedQuestionId}
+                  onChange={(e) => setSelectedQuestionId(e.target.value)}
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 max-w-xs"
+                >
+                  <option value="">Vincular questão específica (opcional)</option>
+                  {contestQuestions.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {q.code} — {q.topicName.slice(0, 38)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {messages.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearAiChatHistory}
+                  title="Limpar conversa"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
 
-          {/* Messages */}
           <div className="flex-1 p-5 space-y-4 overflow-y-auto max-h-[440px]">
             {messages.length === 0 ? (
               <div className="py-6 space-y-4">
-                <div className="rounded-2xl bg-indigo-50/60 border border-indigo-100 p-4 text-xs text-indigo-950 flex items-start gap-2.5">
-                  <ShieldCheck className="h-4 w-4 text-indigo-700 shrink-0 mt-0.5" />
+                <div className="rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-800 p-4 text-xs text-indigo-950 dark:text-indigo-200 flex items-start gap-2.5">
+                  <ShieldCheck className="h-4 w-4 text-indigo-700 dark:text-indigo-400 shrink-0 mt-0.5" />
                   <div>
                     <strong>Compromisso de Confiabilidade:</strong> todas as explicações de questões
-                    utilizam o gabarito oficial validado no banco (nunca inventado), e as análises
-                    de desempenho lêem seus dados reais de estudo.
+                    utilizam o gabarito validado no banco (nunca inventado), e as análises de
+                    desempenho lêem seus registros reais. O histórico desta conversa é persistido.
                   </div>
                 </div>
 
@@ -311,8 +383,8 @@ export default function IaPage() {
                       <button
                         key={p}
                         type="button"
-                        onClick={() => sendPrompt(p)}
-                        className="w-full text-left rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-blue-50/70 hover:border-blue-300 px-4 py-2.5 text-xs font-medium text-slate-800 transition cursor-pointer"
+                        onClick={() => void sendPrompt(p)}
+                        className="w-full text-left rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 hover:bg-blue-50/70 dark:hover:bg-slate-800 hover:border-blue-300 px-4 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200 transition cursor-pointer"
                       >
                         ✦ {p}
                       </button>
@@ -330,7 +402,7 @@ export default function IaPage() {
                     className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed space-y-2 ${
                       msg.role === "user"
                         ? "bg-[#0F294A] text-white"
-                        : "bg-slate-50 border border-slate-200 text-slate-800"
+                        : "bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100"
                     }`}
                   >
                     <div className="space-y-1.5">
@@ -341,13 +413,13 @@ export default function IaPage() {
                       )}
                     </div>
                     {msg.sources && msg.sources.length > 0 && (
-                      <div className="pt-2 border-t border-slate-200/80 flex flex-wrap gap-1.5">
+                      <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700 flex flex-wrap gap-1.5">
                         {msg.sources.map((src) => (
                           <span
                             key={src}
-                            className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
+                            className="inline-flex items-center gap-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300"
                           >
-                            <Sparkles className="h-2.5 w-2.5 text-indigo-600" />
+                            <Sparkles className="h-2.5 w-2.5 text-indigo-600 dark:text-indigo-400" />
                             {src}
                           </span>
                         ))}
@@ -359,43 +431,44 @@ export default function IaPage() {
             )}
           </div>
 
-          {/* Input Bar */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              sendPrompt(input);
+              void sendPrompt(input);
             }}
-            className="p-3.5 border-t border-slate-200 bg-slate-50/60 flex items-center gap-2"
+            className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 flex items-center gap-2"
           >
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              disabled={sending}
               placeholder={`Pergunte ao ${activeCfg.title}...`}
-              className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm focus:border-blue-600 focus:outline-none"
+              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-xs sm:text-sm focus:border-blue-600 focus:outline-none"
             />
             <button
               type="submit"
-              disabled={!input.trim()}
+              disabled={!input.trim() || sending}
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#173B66] disabled:opacity-40 cursor-pointer"
             >
-              <Send className="h-3.5 w-3.5" /> Enviar
+              {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+              {sending ? "Consultando..." : "Enviar"}
             </button>
           </form>
         </section>
 
         {/* Side Recommendations Panel */}
-        <aside className="lg:col-span-4 rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs space-y-4 h-fit">
+        <aside className="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4 h-fit">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">
+            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
               Recomendações Aguardando Aprovação ({pendingRecs.length})
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
               Aprovando uma sugestão, ela é adicionada às suas Metas ou ao seu Calendário Manual.
             </p>
           </div>
 
           {pendingRecs.length === 0 ? (
-            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-800">
+            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 p-4 text-xs text-emerald-800 dark:text-emerald-200">
               Nenhuma recomendação pendente no momento.
             </div>
           ) : (
@@ -403,11 +476,13 @@ export default function IaPage() {
               {pendingRecs.map((rec) => (
                 <div
                   key={rec.id}
-                  className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5 space-y-2"
+                  className="rounded-xl border border-indigo-100 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/30 p-3.5 space-y-2"
                 >
-                  <div className="text-xs font-bold text-slate-900">{rec.title}</div>
-                  <p className="text-[11px] text-slate-600 leading-relaxed">{rec.rationale}</p>
-                  <div className="rounded-lg bg-white p-2 text-[11px] font-semibold text-indigo-900 border border-indigo-100">
+                  <div className="text-xs font-bold text-slate-900 dark:text-slate-100">{rec.title}</div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {rec.rationale}
+                  </p>
+                  <div className="rounded-lg bg-white dark:bg-slate-900 p-2 text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 border border-indigo-100 dark:border-indigo-800">
                     {rec.suggestedAction}
                   </div>
                   <div className="flex items-center gap-2 pt-1">
@@ -421,7 +496,7 @@ export default function IaPage() {
                     <button
                       type="button"
                       onClick={() => rejectRecommendation(rec.id)}
-                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 cursor-pointer"
                     >
                       <X className="h-3.5 w-3.5" /> Ignorar
                     </button>
@@ -445,7 +520,7 @@ function FormattedAiMessage({ content }: { content: string }) {
         if (!trimmed) return <div key={idx} className="h-1" />;
         if (trimmed.startsWith("### ")) {
           return (
-            <h4 key={idx} className="text-sm font-extrabold text-[#0F294A] pt-1">
+            <h4 key={idx} className="text-sm font-extrabold text-[#0F294A] dark:text-blue-300 pt-1">
               {renderInlineMarkdown(trimmed.slice(4))}
             </h4>
           );
@@ -454,7 +529,7 @@ function FormattedAiMessage({ content }: { content: string }) {
           return (
             <blockquote
               key={idx}
-              className="border-l-2 border-blue-500 bg-blue-50/50 pl-3 py-1 text-slate-700 italic rounded-r-lg"
+              className="border-l-2 border-blue-500 bg-blue-50/50 dark:bg-blue-950/40 pl-3 py-1 text-slate-700 dark:text-slate-200 italic rounded-r-lg"
             >
               {renderInlineMarkdown(trimmed.slice(2))}
             </blockquote>
@@ -463,14 +538,14 @@ function FormattedAiMessage({ content }: { content: string }) {
         if (trimmed.startsWith("• ") || trimmed.startsWith("- ")) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-blue-700 font-bold leading-relaxed">•</span>
+              <span className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">•</span>
               <span className="flex-1">{renderInlineMarkdown(trimmed.slice(2))}</span>
             </div>
           );
         }
         if (trimmed.startsWith("_") && trimmed.endsWith("_") && trimmed.length > 2) {
           return (
-            <p key={idx} className="text-[11px] text-slate-500 italic pt-1">
+            <p key={idx} className="text-[11px] text-slate-500 dark:text-slate-400 italic pt-1">
               {renderInlineMarkdown(trimmed.slice(1, -1))}
             </p>
           );
@@ -486,7 +561,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**")) {
       return (
-        <strong key={i} className="font-bold text-slate-900">
+        <strong key={i} className="font-bold text-slate-900 dark:text-white">
           {part.slice(2, -2)}
         </strong>
       );
@@ -495,7 +570,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       return (
         <code
           key={i}
-          className="font-mono-num rounded bg-slate-200/80 px-1.5 py-0.5 text-[11px] text-[#0F294A]"
+          className="font-mono-num rounded bg-slate-200/80 dark:bg-slate-700 px-1.5 py-0.5 text-[11px] text-[#0F294A] dark:text-blue-200"
         >
           {part.slice(1, -1)}
         </code>

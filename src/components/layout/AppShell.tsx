@@ -11,6 +11,8 @@ import {
   CalendarDays,
   ChevronDown,
   Clock,
+  Cloud,
+  CloudOff,
   FileSearch,
   Flame,
   FolderKanban,
@@ -95,6 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     db,
     hydrated,
+    cloudSyncStatus,
     activeContest,
     elapsedTimerSeconds,
     themeMode,
@@ -144,6 +147,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
     );
+  }
+
+  const cleanCurrentPath = pathname.replace(/\/$/, "") || "/";
+  if (cleanCurrentPath === "/redefinir-senha") {
+    return <>{children}</>;
   }
 
   if (!db.isAuthenticated) {
@@ -461,6 +469,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Sun className="h-4 w-4" />
               )}
             </button>
+
+            {/* Status de Sincronização Supabase */}
+            <Link
+              href="/perfil"
+              title={
+                cloudSyncStatus === "synced"
+                  ? "Dados sincronizados com Supabase PostgreSQL"
+                  : cloudSyncStatus === "syncing"
+                  ? "Sincronizando alterações com o Supabase..."
+                  : "Status de persistência em nuvem"
+              }
+              className={`hidden xl:inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition ${
+                cloudSyncStatus === "synced"
+                  ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                  : cloudSyncStatus === "syncing"
+                  ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+              }`}
+            >
+              {cloudSyncStatus === "synced" || cloudSyncStatus === "syncing" ? (
+                <Cloud className="h-3.5 w-3.5" />
+              ) : (
+                <CloudOff className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {cloudSyncStatus === "synced"
+                  ? "Supabase"
+                  : cloudSyncStatus === "syncing"
+                  ? "Salvando..."
+                  : "Local"}
+              </span>
+            </Link>
 
             {/* Live Chronometer Pill (visível em todas as telas quando rodando!) */}
             {db.timer.isRunning && (

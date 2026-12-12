@@ -82,10 +82,9 @@ export function createSeedDatabase(): AppDatabase {
     activeContestId: "contest-pmpe-qopm",
     user: {
       id: userId,
-      email: "emy@rumoqopm.com.br",
+      email: "",
       fullName: "Emy — Candidata QOPM/PE",
       displayName: "Emy",
-      passwordHash: "demo:qopm2026",
       targetContestId: "contest-pmpe-qopm",
       dailyHoursGoal: 3.0,
       dailyQuestionsGoal: 30,
@@ -832,12 +831,10 @@ export function createSeedDatabase(): AppDatabase {
       canonicalSubtopicId: undefined,
       topicName: "Teoria da Pena",
     },
+    aiChatHistory: [],
     aiSettings: {
       mode: "local_grounded",
-      provider: "gemini",
-      apiKey: "",
       model: "gemini-2.5-flash",
-      apiCallsCount: 0,
     },
   };
 }
@@ -907,11 +904,24 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     };
   });
 
+  // Remove quaisquer vestígios de credenciais legadas (v1) ao migrar
+  const rawUser = raw.user ? { ...raw.user } : undefined;
+  if (rawUser && "passwordHash" in rawUser) {
+    delete (rawUser as Record<string, unknown>).passwordHash;
+  }
+
   return {
     ...seed,
     ...raw,
+    user: rawUser ? { ...seed.user, ...rawUser } : seed.user,
+    isAuthenticated: false,
     version: 2,
     themeMode: raw.themeMode ?? "light",
+    aiSettings: {
+      mode: raw.aiSettings?.mode === "backend_edge" ? "backend_edge" : "local_grounded",
+      model: raw.aiSettings?.model || "gemini-2.5-flash",
+    },
+    aiChatHistory: Array.isArray(raw.aiChatHistory) ? raw.aiChatHistory : [],
     canonicalSubjects: raw.canonicalSubjects?.length ? raw.canonicalSubjects : seed.canonicalSubjects,
     canonicalTopics: raw.canonicalTopics?.length ? raw.canonicalTopics : seed.canonicalTopics,
     canonicalSubtopics: raw.canonicalSubtopics?.length ? raw.canonicalSubtopics : seed.canonicalSubtopics,

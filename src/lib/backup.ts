@@ -1,0 +1,442 @@
+import { AppDatabase, ErrorRecord, StudySession, UserAnswer } from "@/types/domain";
+import { migrateDatabaseToV2 } from "@/data/seedDatabase";
+
+export const BACKUP_FORMAT = "rumo-qopm-backup";
+export const BACKUP_SCHEMA_VERSION = 2;
+
+export interface SanitizedBackupData {
+  themeMode: AppDatabase["themeMode"];
+  activeContestId: string;
+  preferences: {
+    displayName: string;
+    targetContestId: string;
+    dailyHoursGoal: number;
+    dailyQuestionsGoal: number;
+    avatarInitials: string;
+    bio: string;
+  };
+  examBoards: AppDatabase["examBoards"];
+  contests: AppDatabase["contests"];
+  positions: AppDatabase["positions"];
+  canonicalSubjects: AppDatabase["canonicalSubjects"];
+  canonicalTopics: AppDatabase["canonicalTopics"];
+  canonicalSubtopics: AppDatabase["canonicalSubtopics"];
+  editalEquivalences: AppDatabase["editalEquivalences"];
+  subjects: AppDatabase["subjects"];
+  topics: AppDatabase["topics"];
+  exams: AppDatabase["exams"];
+  questions: AppDatabase["questions"];
+  userAnswers: AppDatabase["userAnswers"];
+  errorRecords: AppDatabase["errorRecords"];
+  studySessions: AppDatabase["studySessions"];
+  studyCalendar: AppDatabase["studyCalendar"];
+  studyGoals: AppDatabase["studyGoals"];
+  flashcards: AppDatabase["flashcards"];
+  reviewRecords: AppDatabase["reviewRecords"];
+  editalDocuments: AppDatabase["editalDocuments"];
+  questionClassifications: AppDatabase["questionClassifications"];
+  studyRecommendations: AppDatabase["studyRecommendations"];
+}
+
+export interface RumoBackupEnvelope {
+  format: typeof BACKUP_FORMAT;
+  schemaVersion: number;
+  exportedAt: string;
+  sanitized: true;
+  checksumSha256: string;
+  summary: {
+    sessionsCount: number;
+    answersCount: number;
+    errorsCount: number;
+    questionsCount: number;
+    flashcardsCount: number;
+    equivalencesCount: number;
+  };
+  data: SanitizedBackupData;
+}
+
+export interface BackupRestoreReport {
+  mode: "merge" | "replace";
+  sessionsAdded: number;
+  sessionsSkippedDuplicate: number;
+  answersAdded: number;
+  answersSkippedDuplicate: number;
+  errorsMerged: number;
+  questionsAdded: number;
+  flashcardsAdded: number;
+  calendarAdded: number;
+  goalsAdded: number;
+  checksumVerified: boolean;
+}
+
+export async function computeSha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  if (globalThis.crypto?.subtle) {
+    const hashBuf = await globalThis.crypto.subtle.digest("SHA-256", bytes);
+    return Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+  }
+  throw new Error("Web Crypto API indisponível para validação SHA-256.");
+}
+
+/**
+ * Extrai apenas dados de estudo e preferências não sensíveis.
+ * Garante que e-mail, tokens, estado de sessão, chaves privadas ou credenciais
+ * NUNCA sejam incluídos no arquivo de backup ou snapshot (Seção 4).
+ */
+export function extractSanitizedStudyData(db: AppDatabase): SanitizedBackupData {
+  return {
+    themeMode: db.themeMode,
+    activeContestId: db.activeContestId,
+    preferences: {
+      displayName: db.user.displayName,
+      targetContestId: db.user.targetContestId,
+      dailyHoursGoal: db.user.dailyHoursGoal,
+      dailyQuestionsGoal: db.user.dailyQuestionsGoal,
+      avatarInitials: db.user.avatarInitials,
+      bio: db.user.bio,
+    },
+    examBoards: db.examBoards,
+    contests: db.contests,
+    positions: db.positions,
+    canonicalSubjects: db.canonicalSubjects,
+    canonicalTopics: db.canonicalTopics,
+    canonicalSubtopics: db.canonicalSubtopics,
+    editalEquivalences: db.editalEquivalences,
+    subjects: db.subjects,
+    topics: db.topics,
+    exams: db.exams,
+    questions: db.questions,
+    userAnswers: db.userAnswers,
+    errorRecords: db.errorRecords,
+    studySessions: db.studySessions,
+    studyCalendar: db.studyCalendar,
+    studyGoals: db.studyGoals,
+    flashcards: db.flashcards,
+    reviewRecords: db.reviewRecords,
+    editalDocuments: db.editalDocuments,
+    questionClassifications: db.questionClassifications,
+    studyRecommendations: db.studyRecommendations,
+  };
+}
+
+export async function createSanitizedBackup(db: AppDatabase): Promise<string> {
+  const data = extractSanitizedStudyData(db);
+  const canonicalPayload = JSON.stringify(data);
+  const checksumSha256 = await computeSha256Hex(canonicalPayload);
+
+  const envelope: RumoBackupEnvelope = {
+    format: BACKUP_FORMAT,
+    schemaVersion: BACKUP_SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    sanitized: true,
+    checksumSha256,
+    summary: {
+      sessionsCount: data.studySessions.length,
+      answersCount: data.userAnswers.length,
+      errorsCount: data.errorRecords.length,
+      questionsCount: data.questions.length,
+      flashcardsCount: data.flashcards.length,
+      equivalencesCount: data.editalEquivalences.length,
+    },
+    data,
+  };
+
+  return JSON.stringify(envelope, null, 2);
+}
+
+function sessionSemanticKey(s: StudySession): string {
+  return [
+    s.contestId,
+    s.subjectId,
+    s.sessionDate.slice(0, 10),
+    s.durationMinutes,
+    s.topicName.trim().toLowerCase(),
+    s.canonicalSubtopicId ?? "",
+    s.mode,
+  ].join("::");
+}
+
+function answerSemanticKey(a: UserAnswer): string {
+  return [a.questionId, a.answeredAt, a.selectedLetter].join("::");
+}
+
+function mergeById<T extends { id: string }>(existing: T[], incoming: T[]): { merged: T[]; added: number } {
+  const map = new Map<string, T>();
+  for (const item of existing) map.set(item.id, item);
+  let added = 0;
+  for (const item of incoming) {
+    if (!map.has(item.id)) {
+      map.set(item.id, item);
+      added += 1;
+    }
+  }
+  return { merged: Array.from(map.values()), added };
+}
+
+function mergeErrorRecords(existing: ErrorRecord[], incoming: ErrorRecord[]): { merged: ErrorRecord[]; touched: number } {
+  const byQuestion = new Map<string, ErrorRecord>();
+  for (const e of existing) byQuestion.set(e.questionId, e);
+  let touched = 0;
+
+  for (const inc of incoming) {
+    const cur = byQuestion.get(inc.questionId);
+    if (!cur) {
+      byQuestion.set(inc.questionId, inc);
+      touched += 1;
+    } else {
+      const mergedNote =
+        cur.personalNotes && inc.personalNotes && cur.personalNotes !== inc.personalNotes
+          ? `${cur.personalNotes}\n${inc.personalNotes}`
+          : cur.personalNotes || inc.personalNotes;
+      byQuestion.set(inc.questionId, {
+        ...cur,
+        errorCount: Math.max(cur.errorCount, inc.errorCount),
+        reattemptCount: Math.max(cur.reattemptCount, inc.reattemptCount),
+        resolvedAfterRetry: cur.resolvedAfterRetry || inc.resolvedAfterRetry,
+        isReviewed: cur.isReviewed || inc.isReviewed,
+        personalNotes: mergedNote,
+        lastErrorAt: cur.lastErrorAt > inc.lastErrorAt ? cur.lastErrorAt : inc.lastErrorAt,
+      });
+    }
+  }
+
+  return { merged: Array.from(byQuestion.values()), touched };
+}
+
+export async function parseAndRestoreBackup(
+  rawJson: string,
+  currentDb: AppDatabase,
+  mode: "merge" | "replace" = "merge"
+): Promise<
+  | { ok: true; nextDb: AppDatabase; report: BackupRestoreReport }
+  | { ok: false; error: string }
+> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return { ok: false, error: "Arquivo JSON inválido ou malformado." };
+  }
+
+  if (!parsed || typeof parsed !== "object") {
+    return { ok: false, error: "Estrutura de backup inválida." };
+  }
+
+  const obj = parsed as Record<string, unknown>;
+  let incomingData: SanitizedBackupData;
+  let checksumVerified = false;
+
+  // Formato seguro v2 (com envelope + checksum SHA-256)
+  if (obj.format === BACKUP_FORMAT && obj.data && typeof obj.data === "object") {
+    const envelope = obj as unknown as RumoBackupEnvelope;
+    const expectedHash = await computeSha256Hex(JSON.stringify(envelope.data));
+    if (envelope.checksumSha256 !== expectedHash) {
+      return {
+        ok: false,
+        error:
+          "Falha na verificação de integridade (checksum SHA-256 divergente). O arquivo de backup pode estar corrompido ou alterado.",
+      };
+    }
+    checksumVerified = true;
+    incomingData = envelope.data;
+  } else if (Array.isArray(obj.contests) && Array.isArray(obj.questions)) {
+    // Retrocompatibilidade segura com backups exportados na v1 (migra e descarta credenciais legadas)
+    const migrated = migrateDatabaseToV2(obj as Partial<AppDatabase>);
+    incomingData = extractSanitizedStudyData(migrated);
+    checksumVerified = false;
+  } else {
+    return {
+      ok: false,
+      error: "Arquivo incompatível com o formato de backup do Rumo ao QOPM.",
+    };
+  }
+
+  if (
+    !Array.isArray(incomingData.studySessions) ||
+    !Array.isArray(incomingData.userAnswers) ||
+    !Array.isArray(incomingData.questions)
+  ) {
+    return { ok: false, error: "Backup incompleto: tabelas essenciais ausentes." };
+  }
+
+  if (mode === "replace") {
+    const nextDb: AppDatabase = {
+      ...currentDb,
+      themeMode: incomingData.themeMode ?? currentDb.themeMode,
+      activeContestId: incomingData.activeContestId || currentDb.activeContestId,
+      user: {
+        ...currentDb.user,
+        displayName: incomingData.preferences?.displayName || currentDb.user.displayName,
+        targetContestId: incomingData.preferences?.targetContestId || currentDb.user.targetContestId,
+        dailyHoursGoal: incomingData.preferences?.dailyHoursGoal ?? currentDb.user.dailyHoursGoal,
+        dailyQuestionsGoal:
+          incomingData.preferences?.dailyQuestionsGoal ?? currentDb.user.dailyQuestionsGoal,
+        avatarInitials: incomingData.preferences?.avatarInitials || currentDb.user.avatarInitials,
+        bio: incomingData.preferences?.bio ?? currentDb.user.bio,
+      },
+      examBoards: incomingData.examBoards ?? currentDb.examBoards,
+      contests: incomingData.contests ?? currentDb.contests,
+      positions: incomingData.positions ?? currentDb.positions,
+      canonicalSubjects: incomingData.canonicalSubjects ?? currentDb.canonicalSubjects,
+      canonicalTopics: incomingData.canonicalTopics ?? currentDb.canonicalTopics,
+      canonicalSubtopics: incomingData.canonicalSubtopics ?? currentDb.canonicalSubtopics,
+      editalEquivalences: incomingData.editalEquivalences ?? currentDb.editalEquivalences,
+      subjects: incomingData.subjects ?? currentDb.subjects,
+      topics: incomingData.topics ?? currentDb.topics,
+      exams: incomingData.exams ?? currentDb.exams,
+      questions: incomingData.questions ?? currentDb.questions,
+      userAnswers: incomingData.userAnswers,
+      errorRecords: incomingData.errorRecords ?? [],
+      studySessions: incomingData.studySessions,
+      studyCalendar: incomingData.studyCalendar ?? [],
+      studyGoals: incomingData.studyGoals ?? [],
+      flashcards: incomingData.flashcards ?? [],
+      reviewRecords: incomingData.reviewRecords ?? [],
+      editalDocuments: incomingData.editalDocuments ?? currentDb.editalDocuments,
+      questionClassifications:
+        incomingData.questionClassifications ?? currentDb.questionClassifications,
+      studyRecommendations: incomingData.studyRecommendations ?? [],
+    };
+
+    return {
+      ok: true,
+      nextDb,
+      report: {
+        mode: "replace",
+        sessionsAdded: incomingData.studySessions.length,
+        sessionsSkippedDuplicate: 0,
+        answersAdded: incomingData.userAnswers.length,
+        answersSkippedDuplicate: 0,
+        errorsMerged: (incomingData.errorRecords ?? []).length,
+        questionsAdded: incomingData.questions.length,
+        flashcardsAdded: (incomingData.flashcards ?? []).length,
+        calendarAdded: (incomingData.studyCalendar ?? []).length,
+        goalsAdded: (incomingData.studyGoals ?? []).length,
+        checksumVerified,
+      },
+    };
+  }
+
+  // MODO MERGE SEM DUPLICIDADE (padrão seguro — idempotente!)
+  const existingSessIds = new Set(currentDb.studySessions.map((s) => s.id));
+  const existingSessFingerprints = new Set(
+    currentDb.studySessions.map((s) => s.dedupFingerprint).filter(Boolean)
+  );
+  const existingSessSemantic = new Set(currentDb.studySessions.map(sessionSemanticKey));
+
+  const mergedSessions = [...currentDb.studySessions];
+  let sessionsAdded = 0;
+  let sessionsSkippedDuplicate = 0;
+
+  for (const inc of incomingData.studySessions) {
+    const semKey = sessionSemanticKey(inc);
+    const isDup =
+      existingSessIds.has(inc.id) ||
+      (inc.dedupFingerprint && existingSessFingerprints.has(inc.dedupFingerprint)) ||
+      existingSessSemantic.has(semKey);
+    if (isDup) {
+      sessionsSkippedDuplicate += 1;
+      continue;
+    }
+    existingSessIds.add(inc.id);
+    if (inc.dedupFingerprint) existingSessFingerprints.add(inc.dedupFingerprint);
+    existingSessSemantic.add(semKey);
+    mergedSessions.push(inc);
+    sessionsAdded += 1;
+  }
+
+  const existingAnsIds = new Set(currentDb.userAnswers.map((a) => a.id));
+  const existingAnsSem = new Set(currentDb.userAnswers.map(answerSemanticKey));
+  const mergedAnswers = [...currentDb.userAnswers];
+  let answersAdded = 0;
+  let answersSkippedDuplicate = 0;
+
+  for (const inc of incomingData.userAnswers) {
+    const sem = answerSemanticKey(inc);
+    if (existingAnsIds.has(inc.id) || existingAnsSem.has(sem)) {
+      answersSkippedDuplicate += 1;
+      continue;
+    }
+    existingAnsIds.add(inc.id);
+    existingAnsSem.add(sem);
+    mergedAnswers.push(inc);
+    answersAdded += 1;
+  }
+
+  // Questões deduplicadas por ID e código
+  const existingQIds = new Set(currentDb.questions.map((q) => q.id));
+  const existingQCodes = new Set(currentDb.questions.map((q) => q.code));
+  const mergedQuestions = [...currentDb.questions];
+  let questionsAdded = 0;
+  for (const q of incomingData.questions) {
+    if (existingQIds.has(q.id) || existingQCodes.has(q.code)) continue;
+    existingQIds.add(q.id);
+    existingQCodes.add(q.code);
+    mergedQuestions.push(q);
+    questionsAdded += 1;
+  }
+
+  const errRes = mergeErrorRecords(currentDb.errorRecords, incomingData.errorRecords ?? []);
+  const calRes = mergeById(currentDb.studyCalendar, incomingData.studyCalendar ?? []);
+  const goalRes = mergeById(currentDb.studyGoals, incomingData.studyGoals ?? []);
+  const fcRes = mergeById(currentDb.flashcards, incomingData.flashcards ?? []);
+  const revRes = mergeById(currentDb.reviewRecords, incomingData.reviewRecords ?? []);
+  const eqRes = mergeById(currentDb.editalEquivalences, incomingData.editalEquivalences ?? []);
+  const contestsRes = mergeById(currentDb.contests, incomingData.contests ?? []);
+  const subjectsRes = mergeById(currentDb.subjects, incomingData.subjects ?? []);
+  const examsRes = mergeById(currentDb.exams, incomingData.exams ?? []);
+  const editalRes = mergeById(currentDb.editalDocuments, incomingData.editalDocuments ?? []);
+  const clsRes = mergeById(
+    currentDb.questionClassifications,
+    incomingData.questionClassifications ?? []
+  );
+  const recRes = mergeById(currentDb.studyRecommendations, incomingData.studyRecommendations ?? []);
+  const cSubRes = mergeById(currentDb.canonicalSubjects, incomingData.canonicalSubjects ?? []);
+  const cTopRes = mergeById(currentDb.canonicalTopics, incomingData.canonicalTopics ?? []);
+  const cSubTopRes = mergeById(
+    currentDb.canonicalSubtopics,
+    incomingData.canonicalSubtopics ?? []
+  );
+
+  const nextDb: AppDatabase = {
+    ...currentDb,
+    contests: contestsRes.merged,
+    subjects: subjectsRes.merged,
+    canonicalSubjects: cSubRes.merged,
+    canonicalTopics: cTopRes.merged,
+    canonicalSubtopics: cSubTopRes.merged,
+    editalEquivalences: eqRes.merged,
+    exams: examsRes.merged,
+    questions: mergedQuestions,
+    userAnswers: mergedAnswers,
+    errorRecords: errRes.merged,
+    studySessions: mergedSessions,
+    studyCalendar: calRes.merged,
+    studyGoals: goalRes.merged,
+    flashcards: fcRes.merged,
+    reviewRecords: revRes.merged,
+    editalDocuments: editalRes.merged,
+    questionClassifications: clsRes.merged,
+    studyRecommendations: recRes.merged,
+  };
+
+  return {
+    ok: true,
+    nextDb,
+    report: {
+      mode: "merge",
+      sessionsAdded,
+      sessionsSkippedDuplicate,
+      answersAdded,
+      answersSkippedDuplicate,
+      errorsMerged: errRes.touched,
+      questionsAdded,
+      flashcardsAdded: fcRes.added,
+      calendarAdded: calRes.added,
+      goalsAdded: goalRes.added,
+      checksumVerified,
+    },
+  };
+}

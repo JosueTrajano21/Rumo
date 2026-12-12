@@ -127,7 +127,7 @@ export function generateGroundedAiReply(
         "• Selecione uma questão específica no seletor acima (ex.: `QOPM-2024-003`) para eu detalhar o gabarito oficial validado, cada alternativa incorreta e a fundamentação legal;",
         "• Ou pergunte diretamente sobre temas como **Prazos do IPM**, **Competência JME x JMU (Art. 9º CPM)** ou **Estatuto da PMPE (Lei nº 6.783/74)**.",
         "",
-        "_Transparência (RF14): não possuo informações suficientes cadastradas para responder afirmações fora da base jurídica validada sem uma API externa conectada. Caso queira consultas abertas, você pode conectar sua própria chave API na aba Configurações de IA._",
+        "_Transparência (RF14): não possuo informações suficientes cadastradas para responder afirmações fora da base jurídica validada no modo local. Ative o modo IA Compartilhada (Edge Function) no topo para consultas ampliadas com proteção de cota._",
       ].join("\n"),
       sources: ["Banco de Questões Validado — Rumo ao QOPM"],
     };

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   AiSettings,
   AlternativeLetter,
@@ -16,6 +16,7 @@ import {
   GoalMetricType,
   GoalPeriod,
   IncidenceLevel,
+  PersistedAiMessage,
   Question,
   QuestionClassification,
   QuestionValidationStatus,
@@ -29,20 +30,24 @@ import {
 import { createSeedDatabase, migrateDatabaseToV2 } from "@/data/seedDatabase";
 import { addDaysYmd, toYmd } from "@/lib/dateUtils";
 import { generateAiEquivalenceSuggestions } from "@/lib/equivalence";
+import {
+  BackupRestoreReport,
+  createSanitizedBackup,
+  parseAndRestoreBackup,
+} from "@/lib/backup";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabaseClient";
+import {
+  CloudUsageMetrics,
+  fetchAiUsageSummary,
+  fetchCloudWorkspace,
+  saveCloudWorkspace,
+  verifyAuthorizedAccount,
+} from "@/lib/supabaseSync";
 
 const STORAGE_KEY = "rumo_qopm_pmpe_db_v1";
 const THEME_STORAGE_KEY = "rumo_qopm_theme";
 
-async function sha256Hex(value: string): Promise<string> {
-  if (typeof window !== "undefined" && window.crypto?.subtle) {
-    const encoded = new TextEncoder().encode(value);
-    const hashBuffer = await window.crypto.subtle.digest("SHA-256", encoded);
-    return Array.from(new Uint8Array(hashBuffer))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-  }
-  return `fallback:${value}`;
-}
+export type CloudSyncStatus = "not_configured" | "idle" | "syncing" | "synced" | "error";
 
 export interface SubmitAnswerResult {
   isCorrect: boolean;
@@ -52,6 +57,11 @@ export interface SubmitAnswerResult {
 interface AppContextValue {
   db: AppDatabase;
   hydrated: boolean;
+  supabaseReady: boolean;
+  cloudSyncStatus: CloudSyncStatus;
+  lastSyncedAt: string | null;
+  cloudSyncError: string | null;
+  cloudAiUsage: CloudUsageMetrics | null;
   activeContest: Contest;
   activeSubjects: Subject[];
   elapsedTimerSeconds: number;
@@ -59,15 +69,21 @@ interface AppContextValue {
   themeMode: ThemeMode;
   resolvedTheme: "light" | "dark";
   setThemeMode: (mode: ThemeMode) => void;
-  // Auth & Profile (RF01 + RNF03)
+  // Auth & Profile (Supabase Auth real — sem acessos demonstrativos!)
   login: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  quickDemoLogin: () => void;
-  logout: () => void;
+  requestPasswordRecovery: (email: string) => Promise<{ ok: boolean; message: string }>;
+  logout: () => Promise<void>;
   updateProfile: (patch: Partial<UserProfile>) => void;
-  updatePassword: (newPassword: string) => Promise<void>;
-  exportBackupJson: () => string;
-  importBackupJson: (raw: string) => { ok: boolean; error?: string };
-  resetDemoData: () => void;
+  updatePassword: (newPassword: string) => Promise<{ ok: boolean; message: string }>;
+  // Cloud Sync & Backup Seguro (SHA-256 + Merge sem Duplicidade)
+  syncNow: () => Promise<{ ok: boolean; message: string }>;
+  refreshAiUsage: () => Promise<void>;
+  exportBackupJson: () => Promise<string>;
+  importBackupJson: (
+    raw: string,
+    mode?: "merge" | "replace"
+  ) => Promise<{ ok: boolean; report?: BackupRestoreReport; error?: string }>;
+  resetStudyData: () => void;
   // Contests & Subjects
   setActiveContest: (contestId: string) => void;
   addContest: (input: {
@@ -78,7 +94,7 @@ interface AppContextValue {
     accentColor: string;
     initialSubjectName?: string;
   }) => void;
-  // Equivalência & Taxonomia Centralizada (Seções 2 e 3)
+  // Equivalência & Taxonomia Centralizada
   toggleEquivalenceContest: (input: {
     contestId: string;
     canonicalSubjectId: string;
@@ -97,7 +113,7 @@ interface AppContextValue {
     name: string;
     contestIds: string[];
   }) => void;
-  // Questions & Answers (RF03, RF04, RF05, RF10, Seção 4 AOCP)
+  // Questions & Answers
   submitAnswer: (params: {
     questionId: string;
     selectedLetter: AlternativeLetter;
@@ -116,10 +132,10 @@ interface AppContextValue {
       statement?: string;
     }
   ) => void;
-  // Error Notebook (RF05)
+  // Error Notebook
   updateErrorNotes: (errorId: string, personalNotes: string, errorReason: string) => void;
   toggleErrorReviewed: (errorId: string) => void;
-  // Study Sessions & Chronometer (RF07 + Seções 2 e 3)
+  // Study Sessions & Chronometer
   startTimer: (
     subjectId: string,
     topicName: string,
@@ -148,7 +164,7 @@ interface AppContextValue {
     sessionDate: string;
   }) => { ok: boolean; message: string };
   deleteStudySession: (sessionId: string) => void;
-  // Calendar (RF06 — manual only)
+  // Calendar
   addCalendarItem: (input: {
     subjectId: string;
     topicName: string;
@@ -168,7 +184,7 @@ interface AppContextValue {
     actualQuestions?: number
   ) => void;
   deleteCalendarItem: (itemId: string) => void;
-  // Goals (RF09)
+  // Goals
   addGoal: (input: {
     title: string;
     period: GoalPeriod;
@@ -178,9 +194,9 @@ interface AppContextValue {
   }) => void;
   toggleGoalActive: (goalId: string) => void;
   deleteGoal: (goalId: string) => void;
-  // Spaced Repetition (RF10)
+  // Spaced Repetition
   completeReview: (reviewId: string, recallQuality: "errei" | "dificil" | "bom" | "facil") => void;
-  // Flashcards (RF11)
+  // Flashcards
   addFlashcard: (input: {
     subjectId: string;
     topicName: string;
@@ -191,7 +207,7 @@ interface AppContextValue {
   }) => void;
   reviewFlashcard: (cardId: string, mastery: FlashcardMastery) => void;
   deleteFlashcard: (cardId: string) => void;
-  // Editais, Exams & Incidence (RF12, RF13, RF16)
+  // Editais, Exams & Incidence
   importEditalDocument: (doc: EditalDocument) => void;
   updateClassification: (
     id: string,
@@ -203,45 +219,134 @@ interface AppContextValue {
     >
   ) => void;
   addExam: (exam: Omit<Exam, "id" | "importedAt">) => void;
-  // AI Recommendations & Settings (RF14)
+  // AI Recommendations, Settings & Persistent Chat
   approveRecommendation: (recId: string) => void;
   rejectRecommendation: (recId: string) => void;
   updateAiSettings: (patch: Partial<AiSettings>) => void;
+  appendAiMessages: (msgs: PersistedAiMessage[]) => void;
+  clearAiChatHistory: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const supabaseReady = isSupabaseConfigured();
   const [db, setDb] = useState<AppDatabase>(() => createSeedDatabase());
   const [hydrated, setHydrated] = useState(false);
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>(
+    supabaseReady ? "idle" : "not_configured"
+  );
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const [cloudAiUsage, setCloudAiUsage] = useState<CloudUsageMetrics | null>(null);
 
-  // Hidrata do localStorage com migração segura v1 -> v2 (preserva histórico)
+  const authUserIdRef = useRef<string | null>(null);
+  const skipNextCloudSaveRef = useRef(false);
+
+  // Hidrata cache local (preservando histórico existente) + restaura sessão real do Supabase Auth
   useEffect(() => {
-    try {
-      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<AppDatabase>;
-        if (parsed && Array.isArray(parsed.contests)) {
-          const migrated = migrateDatabaseToV2(parsed);
-          if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
-            migrated.themeMode = savedTheme;
-          }
-          setDb(migrated);
-        }
-      } else if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
-        setDb((prev) => ({ ...prev, themeMode: savedTheme }));
-      }
-    } catch {
-      // mantém seed v2 em caso de erro de leitura
-    } finally {
-      setHydrated(true);
-    }
-  }, []);
+    let active = true;
 
-  // Escuta preferência de tema do sistema operacional para o modo automático
+    async function bootstrap() {
+      let localDb = createSeedDatabase();
+      try {
+        const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
+        const saved = window.localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved) as Partial<AppDatabase>;
+          if (parsed && Array.isArray(parsed.contests)) {
+            localDb = migrateDatabaseToV2(parsed);
+          }
+        }
+        if (savedTheme === "light" || savedTheme === "dark" || savedTheme === "system") {
+          localDb.themeMode = savedTheme;
+        }
+      } catch {
+        // mantém base íntegra
+      }
+
+      // Nunca confia em isAuthenticated armazenado em localStorage!
+      localDb.isAuthenticated = false;
+
+      const client = getSupabaseClient();
+      if (client) {
+        const {
+          data: { session },
+        } = await client.auth.getSession();
+
+        if (session?.user) {
+          const check = await verifyAuthorizedAccount(
+            client,
+            session.user.id,
+            session.user.email ?? ""
+          );
+
+          if (check.authorized) {
+            authUserIdRef.current = session.user.id;
+            localDb.isAuthenticated = true;
+            localDb.user = {
+              ...localDb.user,
+              id: session.user.id,
+              email: session.user.email ?? "",
+            };
+
+            // Sincroniza estado da nuvem sem descartar histórico local (merge idempotente)
+            const cloudRes = await fetchCloudWorkspace(client, session.user.id);
+            if (cloudRes.found && cloudRes.data) {
+              const cloudEnvelopeJson = JSON.stringify({
+                ...localDb,
+                ...cloudRes.data,
+                user: { ...localDb.user, ...cloudRes.data.preferences },
+              });
+              const merged = await parseAndRestoreBackup(cloudEnvelopeJson, localDb, "merge");
+              if (merged.ok) {
+                localDb = { ...merged.nextDb, isAuthenticated: true };
+              }
+              if (active) {
+                setLastSyncedAt(cloudRes.updatedAt ?? null);
+                setCloudSyncStatus("synced");
+              }
+            } else if (cloudRes.error && active) {
+              setCloudSyncError(cloudRes.error);
+              setCloudSyncStatus("error");
+            }
+
+            const usage = await fetchAiUsageSummary(client, session.user.id);
+            if (active && usage) setCloudAiUsage(usage);
+          } else {
+            await client.auth.signOut();
+          }
+        }
+      }
+
+      if (active) {
+        skipNextCloudSaveRef.current = true;
+        setDb(localDb);
+        setHydrated(true);
+      }
+    }
+
+    bootstrap();
+
+    const client = getSupabaseClient();
+    const sub = client?.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        authUserIdRef.current = null;
+        setDb((prev) => ({ ...prev, isAuthenticated: false }));
+        setCloudAiUsage(null);
+        setCloudSyncStatus(supabaseReady ? "idle" : "not_configured");
+      }
+    });
+
+    return () => {
+      active = false;
+      sub?.data.subscription.unsubscribe();
+    };
+  }, [supabaseReady]);
+
+  // Escuta preferência de tema do sistema operacional
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -254,7 +359,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const resolvedTheme: "light" | "dark" =
     db.themeMode === "system" ? (systemPrefersDark ? "dark" : "light") : db.themeMode;
 
-  // Aplica classe .dark no <html> e salva preferência
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
@@ -264,22 +368,54 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         window.localStorage.setItem(THEME_STORAGE_KEY, db.themeMode);
       } catch {
-        // ignora erro de quota
+        // ignore
       }
     }
   }, [db.themeMode, resolvedTheme, hydrated]);
 
-  // Persiste banco no localStorage
+  // Persiste cache local (SEM gravar isAuthenticated=true nem credenciais)
   useEffect(() => {
     if (!hydrated) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      const safeLocalCopy: AppDatabase = {
+        ...db,
+        isAuthenticated: false,
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(safeLocalCopy));
     } catch {
       // ignora quota excedida
     }
   }, [db, hydrated]);
 
-  // Tick ao vivo do cronômetro global (RF07)
+  // Auto-sync debounced para Supabase PostgreSQL quando autenticada
+  useEffect(() => {
+    if (!hydrated || !db.isAuthenticated || !authUserIdRef.current) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+
+    if (skipNextCloudSaveRef.current) {
+      skipNextCloudSaveRef.current = false;
+      return;
+    }
+
+    const uid = authUserIdRef.current;
+    const timeout = window.setTimeout(async () => {
+      setCloudSyncStatus("syncing");
+      const res = await saveCloudWorkspace(client, uid, db);
+      if (res.ok) {
+        setCloudSyncStatus("synced");
+        setLastSyncedAt(res.updatedAt ?? new Date().toISOString());
+        setCloudSyncError(null);
+      } else {
+        setCloudSyncStatus("error");
+        setCloudSyncError(res.error ?? "Erro ao sincronizar com Supabase.");
+      }
+    }, 1400);
+
+    return () => window.clearTimeout(timeout);
+  }, [db, hydrated]);
+
+  // Tick ao vivo do cronômetro global
   useEffect(() => {
     if (!db.timer.isRunning || db.timer.isPaused) return;
     const interval = window.setInterval(() => {
@@ -317,35 +453,133 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // ---------------- Auth & Profile ----------------
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const cleanEmail = email.trim().toLowerCase();
-      if (cleanEmail !== db.user.email.toLowerCase()) {
-        return {
-          ok: false,
-          error:
-            "E-mail não encontrado. Utilize o acesso da usuária cadastrada (emy@rumoqopm.com.br).",
-        };
-      }
-      const hashed = await sha256Hex(password);
-      const valid =
-        db.user.passwordHash === `demo:${password}` || db.user.passwordHash === hashed;
-      if (!valid) {
-        return { ok: false, error: "Senha incorreta. (Dica da conta demo: qopm2026)" };
-      }
-      setDb((prev) => ({ ...prev, isAuthenticated: true }));
-      return { ok: true };
-    },
-    [db.user.email, db.user.passwordHash]
-  );
+  // ---------------- Autenticação Real (Supabase Auth) ----------------
+  const login = useCallback(async (email: string, password: string) => {
+    const client = getSupabaseClient();
+    if (!client) {
+      return {
+        ok: false,
+        error:
+          "Autenticação Supabase ainda não configurada neste deploy. Defina NEXT_PUBLIC_SUPABASE_URL e NEXT_PUBLIC_SUPABASE_ANON_KEY no Netlify.",
+      };
+    }
 
-  const quickDemoLogin = useCallback(() => {
-    setDb((prev) => ({ ...prev, isAuthenticated: true }));
+    const cleanEmail = email.trim().toLowerCase();
+    const { data, error } = await client.auth.signInWithPassword({
+      email: cleanEmail,
+      password,
+    });
+
+    if (error || !data.user) {
+      return {
+        ok: false,
+        error: "E-mail ou senha inválidos. Verifique suas credenciais ou use a recuperação de senha.",
+      };
+    }
+
+    const authCheck = await verifyAuthorizedAccount(
+      client,
+      data.user.id,
+      data.user.email ?? cleanEmail
+    );
+
+    if (!authCheck.authorized) {
+      await client.auth.signOut();
+      return {
+        ok: false,
+        error: authCheck.error ?? "Conta não autorizada para acesso privado.",
+      };
+    }
+
+    authUserIdRef.current = data.user.id;
+    const cloudRes = await fetchCloudWorkspace(client, data.user.id);
+
+    setDb((prev) => {
+      const baseWithUser: AppDatabase = {
+        ...prev,
+        isAuthenticated: true,
+        user: {
+          ...prev.user,
+          id: data.user!.id,
+          email: data.user!.email ?? cleanEmail,
+        },
+      };
+      return baseWithUser;
+    });
+
+    if (cloudRes.found && cloudRes.data) {
+      setDb((prev) => {
+        // Mescla cloud mantendo histórico local sem duplicar
+        const mergedTarget = { ...prev };
+        void parseAndRestoreBackup(
+          JSON.stringify({
+            ...prev,
+            ...cloudRes.data,
+            user: { ...prev.user, ...cloudRes.data?.preferences },
+          }),
+          prev,
+          "merge"
+        ).then((res) => {
+          if (res.ok) {
+            skipNextCloudSaveRef.current = true;
+            setDb({ ...res.nextDb, isAuthenticated: true });
+          }
+        });
+        return mergedTarget;
+      });
+      setLastSyncedAt(cloudRes.updatedAt ?? null);
+      setCloudSyncStatus("synced");
+    } else {
+      // Primeiro login na nuvem: preserva e envia histórico existente para o Supabase
+      setCloudSyncStatus("syncing");
+    }
+
+    const usage = await fetchAiUsageSummary(client, data.user.id);
+    if (usage) setCloudAiUsage(usage);
+
+    return { ok: true };
   }, []);
 
-  const logout = useCallback(() => {
+  const requestPasswordRecovery = useCallback(async (email: string) => {
+    const client = getSupabaseClient();
+    if (!client) {
+      return {
+        ok: false,
+        message:
+          "Supabase Auth não configurado neste ambiente. Configure as variáveis no Netlify para ativar a recuperação por e-mail.",
+      };
+    }
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      return { ok: false, message: "Informe um endereço de e-mail válido." };
+    }
+    const redirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/redefinir-senha/`
+        : undefined;
+
+    const { error } = await client.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
+    if (error) {
+      return {
+        ok: false,
+        message: "Não foi possível enviar o link agora. Aguarde alguns instantes e tente novamente.",
+      };
+    }
+    return {
+      ok: true,
+      message:
+        "Se este e-mail corresponder à conta autorizada, você receberá um link seguro para redefinir sua senha.",
+    };
+  }, []);
+
+  const logout = useCallback(async () => {
+    const client = getSupabaseClient();
+    if (client) {
+      await client.auth.signOut();
+    }
+    authUserIdRef.current = null;
     setDb((prev) => ({ ...prev, isAuthenticated: false }));
+    setCloudAiUsage(null);
   }, []);
 
   const updateProfile = useCallback((patch: Partial<UserProfile>) => {
@@ -356,37 +590,82 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const updatePassword = useCallback(async (newPassword: string) => {
-    const hashed = await sha256Hex(newPassword);
-    setDb((prev) => ({
-      ...prev,
-      user: { ...prev.user, passwordHash: hashed },
-    }));
+    const client = getSupabaseClient();
+    if (!client) {
+      return {
+        ok: false,
+        message: "A alteração de senha exige conexão ativa com o Supabase Auth.",
+      };
+    }
+    const hasUpper = /[A-Z]/.test(newPassword);
+    const hasLower = /[a-z]/.test(newPassword);
+    const hasDigit = /\d/.test(newPassword);
+    if (newPassword.length < 10 || !hasUpper || !hasLower || !hasDigit) {
+      return {
+        ok: false,
+        message:
+          "Use pelo menos 10 caracteres, incluindo letra maiúscula, minúscula e número.",
+      };
+    }
+    const { error } = await client.auth.updateUser({ password: newPassword });
+    if (error) {
+      return { ok: false, message: error.message || "Falha ao atualizar senha no Supabase Auth." };
+    }
+    return { ok: true, message: "Senha atualizada com segurança no Supabase Auth!" };
   }, []);
 
-  const exportBackupJson = useCallback(() => {
-    return JSON.stringify(db, null, 2);
+  const syncNow = useCallback(async () => {
+    const client = getSupabaseClient();
+    if (!client || !authUserIdRef.current) {
+      return {
+        ok: false,
+        message: "Sincronização em nuvem indisponível: conecte o projeto Supabase primeiro.",
+      };
+    }
+    setCloudSyncStatus("syncing");
+    const res = await saveCloudWorkspace(client, authUserIdRef.current, db);
+    if (res.ok) {
+      setCloudSyncStatus("synced");
+      setLastSyncedAt(res.updatedAt ?? new Date().toISOString());
+      setCloudSyncError(null);
+      return { ok: true, message: "Dados sincronizados com sucesso no Supabase PostgreSQL!" };
+    }
+    setCloudSyncStatus("error");
+    setCloudSyncError(res.error ?? "Erro na sincronização.");
+    return { ok: false, message: res.error ?? "Falha ao sincronizar com Supabase." };
   }, [db]);
 
-  const importBackupJson = useCallback((raw: string) => {
-    try {
-      const parsed = JSON.parse(raw) as Partial<AppDatabase>;
-      if (!parsed || !parsed.user || !Array.isArray(parsed.contests) || !Array.isArray(parsed.questions)) {
-        return { ok: false, error: "Arquivo JSON inválido ou incompatível com a plataforma." };
-      }
-      const migrated = migrateDatabaseToV2(parsed);
-      setDb({ ...migrated, isAuthenticated: true });
-      return { ok: true };
-    } catch {
-      return { ok: false, error: "Não foi possível ler o arquivo de backup JSON." };
-    }
+  const refreshAiUsage = useCallback(async () => {
+    const client = getSupabaseClient();
+    if (!client || !authUserIdRef.current) return;
+    const usage = await fetchAiUsageSummary(client, authUserIdRef.current);
+    if (usage) setCloudAiUsage(usage);
   }, []);
 
-  const resetDemoData = useCallback(() => {
+  // ---------------- Backup Sanitizado & Restauração Sem Duplicidade ----------------
+  const exportBackupJson = useCallback(async () => {
+    return createSanitizedBackup(db);
+  }, [db]);
+
+  const importBackupJson = useCallback(
+    async (raw: string, mode: "merge" | "replace" = "merge") => {
+      const res = await parseAndRestoreBackup(raw, db, mode);
+      if (!res.ok) {
+        return { ok: false, error: res.error };
+      }
+      setDb({ ...res.nextDb, isAuthenticated: db.isAuthenticated });
+      return { ok: true, report: res.report };
+    },
+    [db]
+  );
+
+  const resetStudyData = useCallback(() => {
     const fresh = createSeedDatabase();
-    fresh.isAuthenticated = true;
+    fresh.isAuthenticated = db.isAuthenticated;
     fresh.themeMode = db.themeMode;
+    fresh.user = { ...fresh.user, id: db.user.id, email: db.user.email };
     setDb(fresh);
-  }, [db.themeMode]);
+  }, [db.isAuthenticated, db.themeMode, db.user.email, db.user.id]);
 
   // ---------------- Contests ----------------
   const setActiveContest = useCallback((contestId: string) => {
@@ -488,7 +767,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           updatedAt: new Date().toISOString(),
         };
 
-        // Garante que o concurso possua a disciplina correspondente para exibir nos gráficos
         const hasSubject = prev.subjects.some(
           (s) => s.contestId === input.contestId && s.canonicalSubjectId === input.canonicalSubjectId
         );
@@ -645,7 +923,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           answeredAt: nowIso,
         };
 
-        // RF05: Caderno de erros automático
         const nextErrors = [...prev.errorRecords];
         const existingErrIdx = nextErrors.findIndex((e) => e.questionId === question.id);
         if (!isCorrect) {
@@ -687,7 +964,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        // RF10: Agenda revisão espaçada
         const nextReviews = [...prev.reviewRecords];
         if (!isCorrect || params.hadDifficulty) {
           const hasPending = nextReviews.some(
@@ -832,7 +1108,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  // ---------------- Study Sessions & Chronometer (RF07 + Equivalência) ----------------
+  // ---------------- Study Sessions & Chronometer ----------------
   const startTimer = useCallback(
     (
       subjectId: string,
@@ -1043,7 +1319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  // ---------------- Calendar (RF06) ----------------
+  // ---------------- Calendar ----------------
   const addCalendarItem = useCallback(
     (input: {
       subjectId: string;
@@ -1116,7 +1392,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  // ---------------- Goals (RF09) ----------------
+  // ---------------- Goals ----------------
   const addGoal = useCallback(
     (input: {
       title: string;
@@ -1162,7 +1438,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  // ---------------- Spaced Repetition (RF10) ----------------
+  // ---------------- Spaced Repetition ----------------
   const completeReview = useCallback(
     (reviewId: string, recallQuality: "errei" | "dificil" | "bom" | "facil") => {
       const todayYmd = toYmd();
@@ -1228,7 +1504,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  // ---------------- Flashcards (RF11) ----------------
+  // ---------------- Flashcards ----------------
   const addFlashcard = useCallback(
     (input: {
       subjectId: string;
@@ -1338,7 +1614,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  // ---------------- AI Recommendations & Settings ----------------
+  // ---------------- AI Recommendations, Settings & Persistent Chat ----------------
   const approveRecommendation = useCallback((recId: string) => {
     setDb((prev) => {
       const rec = prev.studyRecommendations.find((r) => r.id === recId);
@@ -1417,10 +1693,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const appendAiMessages = useCallback((msgs: PersistedAiMessage[]) => {
+    setDb((prev) => ({
+      ...prev,
+      aiChatHistory: [...(prev.aiChatHistory ?? []), ...msgs].slice(-60),
+    }));
+  }, []);
+
+  const clearAiChatHistory = useCallback(() => {
+    setDb((prev) => ({ ...prev, aiChatHistory: [] }));
+  }, []);
+
   const value = useMemo<AppContextValue>(
     () => ({
       db,
       hydrated,
+      supabaseReady,
+      cloudSyncStatus,
+      lastSyncedAt,
+      cloudSyncError,
+      cloudAiUsage,
       activeContest,
       activeSubjects,
       elapsedTimerSeconds,
@@ -1428,13 +1720,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       resolvedTheme,
       setThemeMode,
       login,
-      quickDemoLogin,
+      requestPasswordRecovery,
       logout,
       updateProfile,
       updatePassword,
+      syncNow,
+      refreshAiUsage,
       exportBackupJson,
       importBackupJson,
-      resetDemoData,
+      resetStudyData,
       setActiveContest,
       addContest,
       toggleEquivalenceContest,
@@ -1472,23 +1766,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       approveRecommendation,
       rejectRecommendation,
       updateAiSettings,
+      appendAiMessages,
+      clearAiChatHistory,
     }),
     [
       db,
       hydrated,
+      supabaseReady,
+      cloudSyncStatus,
+      lastSyncedAt,
+      cloudSyncError,
+      cloudAiUsage,
       activeContest,
       activeSubjects,
       elapsedTimerSeconds,
       resolvedTheme,
       setThemeMode,
       login,
-      quickDemoLogin,
+      requestPasswordRecovery,
       logout,
       updateProfile,
       updatePassword,
+      syncNow,
+      refreshAiUsage,
       exportBackupJson,
       importBackupJson,
-      resetDemoData,
+      resetStudyData,
       setActiveContest,
       addContest,
       toggleEquivalenceContest,
@@ -1526,6 +1829,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       approveRecommendation,
       rejectRecommendation,
       updateAiSettings,
+      appendAiMessages,
+      clearAiChatHistory,
     ]
   );
 
