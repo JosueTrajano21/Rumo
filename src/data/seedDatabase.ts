@@ -9,7 +9,7 @@ import {
   SEED_SUBJECTS,
   SEED_TOPICS,
 } from "./seedCatalog";
-import { SEED_QUESTIONS } from "./seedQuestions";
+import { getOfficialQuestionCatalog } from "./seedQuestions";
 import {
   SEED_CANONICAL_SUBJECTS,
   SEED_CANONICAL_SUBTOPICS,
@@ -21,19 +21,20 @@ import {
   QUESTION_CANONICAL_ENRICHMENT,
 } from "./seedAocpQuestions";
 
+// Data-âncora determinística para evitar mismatch de hidratação SSR/Client (React #418)
+const SEED_ANCHOR_UTC_MS = Date.UTC(2026, 11, 13, 12, 0, 0, 0);
+
 function daysAgoIso(days: number, hour = 19, minute = 0): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  d.setHours(hour, minute, 0, 0);
+  const d = new Date(SEED_ANCHOR_UTC_MS - days * 86_400_000);
+  d.setUTCHours(hour, minute, 0, 0);
   return d.toISOString();
 }
 
 function dateOffsetYmd(daysOffset: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + daysOffset);
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
+  const d = new Date(SEED_ANCHOR_UTC_MS + daysOffset * 86_400_000);
+  const year = d.getUTCFullYear();
+  const month = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 
@@ -54,7 +55,7 @@ const SESSION_TAXONOMY_FALLBACK: Record<
 
 export function createSeedDatabase(): AppDatabase {
   const userId = "user-emy-001";
-  const allQuestions = enrichQuestionsWithTaxonomy(SEED_QUESTIONS);
+  const allQuestions = enrichQuestionsWithTaxonomy(getOfficialQuestionCatalog());
   const qopmReal = allQuestions.filter(
     (q) => q.examId === "exam-qopm-2024" && !q.answerKey.isAnnulled
   );

@@ -81,7 +81,9 @@ export default function IncidenciaPage() {
   const [selectedContestId, setSelectedContestId] = useState<string>(db.activeContestId);
 
   // Controles da Análise Combinada explícita
-  const [combinedPreset, setCombinedPreset] = useState<"mil_aocp" | "mil_all" | "custom">("mil_aocp");
+  const [combinedPreset, setCombinedPreset] = useState<
+    "mil_aocp" | "mil_all" | "civil_all" | "penal_all" | "custom"
+  >("mil_aocp");
   const [combinedAreas, setCombinedAreas] = useState<ExamArea[]>(["policia_militar"]);
   const [combinedBoardIds, setCombinedBoardIds] = useState<string[]>(["board-aocp"]);
   const [combinedExamIds, setCombinedExamIds] = useState<string[]>([]);
@@ -128,7 +130,23 @@ export default function IncidenciaPage() {
         mode: "combined",
         contestId: selectedContestId,
         areas: ["policia_militar"],
-        combinedLabel: "Todas as Provas Militares (AOCP + UPENET + Cebraspe)",
+        combinedLabel: "Todas as Provas Militares (AOCP + FGV + Cebraspe + UPENET + IBFC)",
+      };
+    }
+    if (combinedPreset === "civil_all") {
+      return {
+        mode: "combined",
+        contestId: selectedContestId,
+        areas: ["policia_civil"],
+        combinedLabel: "Todas as Provas de Polícia Civil (Cebraspe + FGV)",
+      };
+    }
+    if (combinedPreset === "penal_all") {
+      return {
+        mode: "combined",
+        contestId: selectedContestId,
+        areas: ["policia_penal"],
+        combinedLabel: "Todas as Provas de Polícia Penal (Cebraspe + AOCP + FGV)",
       };
     }
     return {
@@ -394,8 +412,22 @@ export default function IncidenciaPage() {
             <div className="flex flex-wrap gap-1.5">
               {(
                 [
-                  { id: "mil_aocp", label: "Provas Militares AOCP (6 provas)" },
-                  { id: "mil_all", label: "Todas as Provas Militares (10 provas)" },
+                  {
+                    id: "mil_aocp",
+                    label: `Militares AOCP (${db.exams.filter((e) => e.area === "policia_militar" && e.examBoardId === "board-aocp").length} provas)`,
+                  },
+                  {
+                    id: "mil_all",
+                    label: `Todas Militares (${db.exams.filter((e) => e.area === "policia_militar").length} provas)`,
+                  },
+                  {
+                    id: "civil_all",
+                    label: `Polícia Civil (${db.exams.filter((e) => e.area === "policia_civil").length} provas)`,
+                  },
+                  {
+                    id: "penal_all",
+                    label: `Polícia Penal (${db.exams.filter((e) => e.area === "policia_penal").length} provas)`,
+                  },
                   { id: "custom", label: "Combinar manualmente" },
                 ] as const
               ).map((p) => (

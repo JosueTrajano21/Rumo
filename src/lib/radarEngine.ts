@@ -135,17 +135,21 @@ export function getExamsStrictlyForContest(db: AppDatabase, contestId: string): 
 
   return db.exams.filter((ex) => {
     if (ex.area !== contest.area) return false;
+    const label = ex.originContestName || ex.title;
     if (contestId === "contest-pmpe-qopm") {
-      return (
-        ex.contestId === "contest-pmpe-qopm" &&
-        /^PMPE\s*[—–-]\s*Oficial/i.test(ex.originContestName || ex.title)
-      );
+      return ex.contestId === "contest-pmpe-qopm" && /^PMPE\s*[—–-]\s*Oficial/i.test(label);
     }
     if (contestId === "contest-pmpe-sd") {
-      return (
-        ex.contestId === "contest-pmpe-sd" &&
-        /^PMPE\s*[—–-]\s*Soldado/i.test(ex.originContestName || ex.title)
-      );
+      return ex.contestId === "contest-pmpe-sd" && /^PMPE\s*[—–-]\s*Soldado/i.test(label);
+    }
+    if (contestId === "contest-pcpe") {
+      return ex.contestId === "contest-pcpe" && /^PCPE\b/i.test(label);
+    }
+    if (contestId === "contest-pppe") {
+      return ex.contestId === "contest-pppe" && /^(PPPE|SERES)/i.test(label);
+    }
+    if (contestId === "contest-oab-pe") {
+      return ex.contestId === "contest-oab-pe" && /^OAB/i.test(label);
     }
     return ex.contestId === contestId;
   });

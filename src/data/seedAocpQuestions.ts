@@ -1,11 +1,11 @@
 import { ExamArea, Question } from "@/types/domain";
-import { SEED_QUESTIONS } from "./seedQuestions";
+import { getOfficialQuestionCatalog, getOfficialQuestionIdSet } from "./seedQuestions";
 
 /**
- * REGRA ABSOLUTA DE PROCEDÊNCIA (v4.0):
+ * REGRA ABSOLUTA DE PROCEDÊNCIA (v4.2):
  * ZERO questões geradas por Inteligência Artificial.
- * Todas as questões oficiais residem em `SEED_QUESTIONS` (14 provas oficiais reais verificadas
- * contra os respectivos gabaritos definitivos).
+ * Todas as 1.496 questões oficiais residem em `/public/data/official-questions.json`
+ * (34 provas oficiais reais verificadas contra os respectivos gabaritos definitivos).
  */
 export const SEED_AOCP_CROSS_CONTEST_QUESTIONS: Question[] = [];
 
@@ -54,20 +54,20 @@ export function inferQuestionArea(q: Partial<Question>): ExamArea {
   }
   if (q.isMilitaryExam) return "policia_militar";
   const text = `${q.originContestName ?? ""} ${q.originLabel ?? ""}`;
-  if (/\b(pcpe|pc-|polícia civil)\b/i.test(text)) return "policia_civil";
-  if (/\b(pppe|seres|polícia penal|policial penal)\b/i.test(text)) return "policia_penal";
+  if (/\b(pcpe|pcrn|pc-?ro|pc-?pb|pc-?df|pc-?go|pc-|polícia civil)\b/i.test(text)) return "policia_civil";
+  if (/\b(pppe|pppr|ppba|seap|seres|depen|polícia penal|policial penal|agente penitenciário)\b/i.test(text)) return "policia_penal";
   if (/\b(oab|exame de ordem)\b/i.test(text)) return "oab";
   return "policia_militar";
 }
 
-export const SEED_QUESTION_ID_SET = new Set(SEED_QUESTIONS.map((q) => q.id));
-
 /**
- * Reconstrói o catálogo completo de questões reais (SEED_QUESTIONS) mesclando
- * favoritos, flags de revisão, alterações administrativas e questões oficiais
+ * Reconstrói o catálogo completo de questões reais (carregado de `/data/official-questions.json`)
+ * mesclando favoritos, flags de revisão, alterações administrativas e questões oficiais
  * importadas manualmente pela estudante, removendo qualquer item sintético ou gerado por IA.
  */
 export function enrichQuestionsWithTaxonomy(existingQuestions: Question[]): Question[] {
+  const officialCatalog = getOfficialQuestionCatalog();
+  const officialIdSet = getOfficialQuestionIdSet();
   const userOverridesById = new Map<string, Question>();
   const customQuestions: Question[] = [];
 
@@ -79,14 +79,14 @@ export function enrichQuestionsWithTaxonomy(existingQuestions: Question[]): Ques
       area,
       isMilitaryExam: area === "policia_militar",
     };
-    if (SEED_QUESTION_ID_SET.has(normalized.id)) {
+    if (officialIdSet.has(normalized.id)) {
       userOverridesById.set(normalized.id, normalized);
     } else {
       customQuestions.push(normalized);
     }
   }
 
-  const hydratedSeed = SEED_QUESTIONS.map((seedQ) => {
+  const hydratedSeed = officialCatalog.map((seedQ) => {
     const userQ = userOverridesById.get(seedQ.id);
     if (!userQ) return seedQ;
     const hasUserKeyAudit =
@@ -129,10 +129,11 @@ export function enrichQuestionsWithTaxonomy(existingQuestions: Question[]): Ques
 /**
  * Compacta o array `questions` para persistência leve em localStorage / Supabase snapshots:
  * guarda apenas questões customizadas importadas pela usuária e overrides (favoritos, revisão,
- * auditoria de gabarito) sobre o catálogo oficial imutável (`SEED_QUESTIONS`).
+ * auditoria de gabarito) sobre o catálogo oficial imutável (`/data/official-questions.json`).
  */
 export function compactQuestionsForPersistence(questions: Question[]): Question[] {
-  const seedMap = new Map(SEED_QUESTIONS.map((q) => [q.id, q]));
+  const officialCatalog = getOfficialQuestionCatalog();
+  const seedMap = new Map(officialCatalog.map((q) => [q.id, q]));
   const compact: Question[] = [];
   for (const q of questions) {
     if (isLegacyOrAiQuestion(q)) continue;

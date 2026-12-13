@@ -169,8 +169,26 @@ try {
     fs.writeFileSync(jsFile, code);
   }
 
+  const { setOfficialQuestionCatalog } = require(path.join(distSrc, "data/seedQuestions.js"));
+  const catalogPath = path.join(ROOT, "public/data/official-questions.json");
+  if (!fs.existsSync(catalogPath)) {
+    fail("Catálogo oficial public/data/official-questions.json não encontrado!");
+  } else {
+    const rawCatalog = JSON.parse(fs.readFileSync(catalogPath, "utf8"));
+    setOfficialQuestionCatalog(rawCatalog);
+    pass(`Catálogo estático public/data/official-questions.json carregado (${rawCatalog.length} questões oficiais, ${(fs.statSync(catalogPath).size / 1024).toFixed(0)} KB JSON)`);
+  }
+
+  const outCatalogPath = path.join(ROOT, "out/data/official-questions.json");
+  if (!fs.existsSync(outCatalogPath)) {
+    fail("out/data/official-questions.json ausente no export estático!");
+  } else {
+    pass("out/data/official-questions.json confirmado no build estático de produção");
+  }
+
   const { createSeedDatabase, migrateDatabaseToV2 } = require(path.join(distSrc, "data/seedDatabase.js"));
   const { createSanitizedBackup, parseAndRestoreBackup } = require(path.join(distSrc, "lib/backup.js"));
+  const { compactQuestionsForPersistence } = require(path.join(distSrc, "data/seedAocpQuestions.js"));
 
   // Teste de adulteração de localStorage (tentativa de injetar isAuthenticated=true, passwordHash e apiKey legados)
   const tamperedLocalStorage = createSeedDatabase();
@@ -308,15 +326,23 @@ try {
   console.log("\n=== 6. TESTES OBRIGATÓRIOS v4 (17 CENÁRIOS: ZERO IA, FILTROS MÚLTIPLOS, ÁREAS E RADAR MULTICONCURSOS) ===");
   const emptyAns = new Map();
 
-  // Regra inegociável: ZERO questões geradas por IA + 100% procedência documentada
+  // Regra inegociável: ZERO questões geradas por IA + 100% procedência documentada + 5 bancas reais
   const aiQuestions = baseDb.questions.filter((q) => q.provenance === "ai_generated");
   const missingProv = baseDb.questions.filter(
     (q) => !q.area || !q.sourceDocument || !q.sourceUrl || !q.definitiveKeyReference || !q.bookletType || !q.questionNumber
   );
-  if (aiQuestions.length === 0 && missingProv.length === 0 && baseDb.questions.length >= 500) {
-    pass(`Regra absoluta de procedência: ${baseDb.questions.length} questões reais oficiais, 0 geradas por IA, 100% com caderno, nº, fonte e gabarito definitivo`);
+  const boardsPresent = new Set(baseDb.questions.map((q) => q.examBoardId));
+  const compactedBase = compactQuestionsForPersistence(baseDb.questions);
+  if (
+    aiQuestions.length === 0 &&
+    missingProv.length === 0 &&
+    baseDb.questions.length >= 1400 &&
+    boardsPresent.size >= 5 &&
+    compactedBase.length === 0
+  ) {
+    pass(`Regra absoluta de procedência: ${baseDb.questions.length} questões reais oficiais (5 bancas: ${[...boardsPresent].join(", ")}), 0 geradas por IA, 100% com caderno/fonte/gabarito definitivo e snapshot compacto=0 overrides`);
   } else {
-    fail(`Falha procedência: total=${baseDb.questions.length}, ai=${aiQuestions.length}, missingProv=${missingProv.length}`);
+    fail(`Falha procedência: total=${baseDb.questions.length}, ai=${aiQuestions.length}, missingProv=${missingProv.length}, boards=${boardsPresent.size}, compact=${compactedBase.length}`);
   }
 
   // T1: Seleção de PMPE Oficial isoladamente
@@ -437,24 +463,37 @@ try {
   const radarOab = computeRadarAnalysis(baseDb, { mode: "contest", contestId: "contest-oab-pe" });
   const radarMilAocp = computeRadarAnalysis(baseDb, { mode: "combined", areas: ["policia_militar"], boardIds: ["board-aocp"], combinedLabel: "Provas Militares AOCP" });
 
+  const radarSingleExamGuard = computeRadarAnalysis(baseDb, {
+    mode: "combined",
+    examIds: ["exam-pmpb-sd-2023"],
+    combinedLabel: "Teste 1 prova isolada",
+  });
+
   const noPmpeLeakInOtherRadars =
+    radarPmpeOf.totalExamsAnalyzed === 2 &&
+    radarPmpeSd.totalExamsAnalyzed === 3 &&
     radarPmpeSd.latestExam?.examId === "exam-sd-2024" &&
+    radarPcpe.totalExamsAnalyzed === 2 &&
     radarPcpe.latestExam?.area === "policia_civil" &&
     !radarPcpe.scopeSubtitle.includes("PMPE") &&
+    radarPppe.totalExamsAnalyzed === 2 &&
     radarPppe.latestExam?.area === "policia_penal" &&
-    radarPppe.hasSufficientHistory === false &&
-    radarPppe.insufficientHistoryMessage === INSUFFICIENT_HISTORY_MESSAGE &&
+    radarPppe.hasSufficientHistory === true &&
+    !radarPppe.scopeSubtitle.includes("PMPE") &&
+    radarOab.totalExamsAnalyzed === 4 &&
+    radarOab.latestExam?.examId === "exam-oab-43-2025" &&
     radarOab.latestExam?.area === "oab" &&
-    radarOab.hasSufficientHistory === false &&
-    radarOab.insufficientHistoryMessage === INSUFFICIENT_HISTORY_MESSAGE &&
+    radarOab.hasSufficientHistory === true &&
+    radarSingleExamGuard.hasSufficientHistory === false &&
+    radarSingleExamGuard.insufficientHistoryMessage === INSUFFICIENT_HISTORY_MESSAGE &&
     radarMilAocp.isCombinedAnalysis === true &&
-    radarMilAocp.totalExamsAnalyzed === 6 &&
+    radarMilAocp.totalExamsAnalyzed === 7 &&
     radarMilAocp.areasIncluded.every((a) => a === "policia_militar");
 
   if (dedupRes.unique.length === 1 && dedupRes.duplicatesExcluded === 1 && noPmpeLeakInOtherRadars) {
-    pass(`Teste 13 (Deduplicação entre cadernos + Radar independente): dup excluída=1; PMPE Of=${radarPmpeOf.totalExamsAnalyzed}p, PMPE Sd=${radarPmpeSd.totalExamsAnalyzed}p, PCPE=${radarPcpe.totalExamsAnalyzed}p, PPPE=${radarPppe.totalExamsAnalyzed}p (insuf.), OAB=${radarOab.totalExamsAnalyzed}p (insuf.), Combinado Mil AOCP=${radarMilAocp.totalExamsAnalyzed}p`);
+    pass(`Teste 13 (Deduplicação entre cadernos + Radar independente nos 5 concursos): dup excluída=1; PMPE Of=${radarPmpeOf.totalExamsAnalyzed}p, PMPE Sd=${radarPmpeSd.totalExamsAnalyzed}p, PCPE=${radarPcpe.totalExamsAnalyzed}p, PPPE=${radarPppe.totalExamsAnalyzed}p, OAB=${radarOab.totalExamsAnalyzed}p, Combinado Mil AOCP=${radarMilAocp.totalExamsAnalyzed}p + guarda de dados insuficientes ativa`);
   } else {
-    fail(`Teste 13 falhou: dedup=${JSON.stringify(dedupRes.duplicatesExcluded)}, noLeak=${noPmpeLeakInOtherRadars}, pcpeLatest=${radarPcpe.latestExam?.examId}, pppeMsg=${radarPppe.insufficientHistoryMessage}`);
+    fail(`Teste 13 falhou: dedup=${JSON.stringify(dedupRes.duplicatesExcluded)}, noLeak=${noPmpeLeakInOtherRadars}, pmpeOf=${radarPmpeOf.totalExamsAnalyzed}, pmpeSd=${radarPmpeSd.totalExamsAnalyzed}, pcpe=${radarPcpe.totalExamsAnalyzed}, pppe=${radarPppe.totalExamsAnalyzed}, oab=${radarOab.totalExamsAnalyzed}, milAocp=${radarMilAocp.totalExamsAnalyzed}`);
   }
 
   // T14 & T15: Questões anuladas excluídas das estatísticas e gabaritos definitivos preservados

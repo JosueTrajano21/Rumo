@@ -34,6 +34,7 @@ import {
 } from "@/types/domain";
 import { createSeedDatabase, migrateDatabaseToV2 } from "@/data/seedDatabase";
 import { compactQuestionsForPersistence } from "@/data/seedAocpQuestions";
+import { loadOfficialQuestionCatalog } from "@/data/seedQuestions";
 import { addDaysYmd, toYmd } from "@/lib/dateUtils";
 import { generateAiEquivalenceSuggestions } from "@/lib/equivalence";
 import { computeQuestionDedupKey } from "@/lib/questionFilters";
@@ -293,7 +294,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const supabaseReady = isSupabaseConfigured();
   const [db, setDb] = useState<AppDatabase>(() => createSeedDatabase());
   const [hydrated, setHydrated] = useState(false);
-  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [nowTick, setNowTick] = useState<number>(0);
   const [systemPrefersDark, setSystemPrefersDark] = useState(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>(
     supabaseReady ? "idle" : "not_configured"
@@ -310,6 +311,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let active = true;
 
     async function bootstrap() {
+      // Carrega catálogo oficial estático (1.496 questões reais em /data/official-questions.json)
+      // em paralelo com a verificação de sessão do Supabase Auth (bundle JS ultraleve!).
+      const client = getSupabaseClient();
+      const [, sessionResp] = await Promise.all([
+        loadOfficialQuestionCatalog(),
+        client ? client.auth.getSession() : Promise.resolve(null),
+      ]);
+
       let localDb = createSeedDatabase();
       let hadLocalStorage = false;
       try {
@@ -332,11 +341,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       // Nunca confia em isAuthenticated armazenado em localStorage!
       localDb.isAuthenticated = false;
 
-      const client = getSupabaseClient();
       if (client) {
-        const {
-          data: { session },
-        } = await client.auth.getSession();
+        const session = sessionResp?.data?.session ?? null;
 
         if (session?.user) {
           const check = await verifyAuthorizedAccount(
@@ -544,7 +550,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timeout);
   }, [db, hydrated]);
 
-  // Tick ao vivo do cronômetro global
+  // Tick ao vivo do cronômetro global (inicializado no client para evitar mismatch SSR)
+  useEffect(() => {
+    setNowTick(Date.now());
+  }, []);
+
   useEffect(() => {
     if (!db.timer.isRunning || db.timer.isPaused) return;
     const interval = window.setInterval(() => {
@@ -633,7 +643,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
 
     authUserIdRef.current = data.user.id;
-    const [cloudRes, remoteProfile] = await Promise.all([
+    const [, cloudRes, remoteProfile] = await Promise.all([
+      loadOfficialQuestionCatalog(),
       fetchCloudWorkspace(client, data.user.id),
       fetchUserProfileFromDb(client, data.user.id),
     ]);
