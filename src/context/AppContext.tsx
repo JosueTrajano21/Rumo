@@ -356,22 +356,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               localDb.themeMode
             );
 
-            // Sincroniza estado da nuvem sem descartar histórico local (replace se dispositivo novo; merge idempotente se houver cache local)
+            // Sincroniza estado da nuvem (replace se dispositivo novo OU se houve limpeza oficial mais recente na nuvem; merge idempotente caso contrário)
             const cloudRes = await fetchCloudWorkspace(client, session.user.id);
             if (cloudRes.found && cloudRes.data) {
+              const cloudResetNewer = Boolean(
+                cloudRes.data.historyResetAt &&
+                  (!localDb.historyResetAt ||
+                    cloudRes.data.historyResetAt > localDb.historyResetAt)
+              );
+              const restoreMode = !hadLocalStorage || cloudResetNewer ? "replace" : "merge";
               const cloudEnvelopeJson = JSON.stringify({
                 ...localDb,
                 ...cloudRes.data,
-                user: { ...localDb.user, ...cloudRes.data.preferences },
+                user: { ...localDb.user, ...cloudRes.data.preferences, ...(remoteProfile ?? {}) },
               });
               const merged = await parseAndRestoreBackup(
                 cloudEnvelopeJson,
                 localDb,
-                hadLocalStorage ? "merge" : "replace"
+                restoreMode
               );
               if (merged.ok) {
                 localDb = bindDatabaseToUserId(
-                  { ...merged.nextDb, isAuthenticated: true },
+                  {
+                    ...merged.nextDb,
+                    user: {
+                      ...merged.nextDb.user,
+                      ...(remoteProfile ?? {}),
+                    },
+                    isAuthenticated: true,
+                  },
                   session.user.id,
                   session.user.email ?? ""
                 );
@@ -530,7 +543,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
-    setDb((prev) => ({ ...prev, themeMode: mode }));
+    setDb((prev) => {
+      const client = getSupabaseClient();
+      if (client && authUserIdRef.current) {
+        void syncUserProfileToDb(
+          client,
+          authUserIdRef.current,
+          prev.user.email,
+          prev.user,
+          mode
+        );
+      }
+      return { ...prev, themeMode: mode };
+    });
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, mode);
     } catch {
@@ -608,25 +633,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
 
     if (cloudRes.found && cloudRes.data) {
+      skipNextCloudSaveRef.current = true;
       const hadLocalCache =
         typeof window !== "undefined" && Boolean(window.localStorage.getItem(STORAGE_KEY));
       setDb((prev) => {
-        // Mescla cloud mantendo histórico local sem duplicar (ou aplica nuvem integralmente em dispositivo limpo)
+        const cloudResetNewer = Boolean(
+          cloudRes.data?.historyResetAt &&
+            (!prev.historyResetAt || cloudRes.data.historyResetAt > prev.historyResetAt)
+        );
+        const restoreMode = !hadLocalCache || cloudResetNewer ? "replace" : "merge";
         const mergedTarget = { ...prev };
         void parseAndRestoreBackup(
           JSON.stringify({
             ...prev,
             ...cloudRes.data,
-            user: { ...prev.user, ...cloudRes.data?.preferences },
+            user: { ...prev.user, ...cloudRes.data?.preferences, ...(remoteProfile ?? {}) },
           }),
           prev,
-          hadLocalCache ? "merge" : "replace"
+          restoreMode
         ).then((res) => {
           if (res.ok) {
             skipNextCloudSaveRef.current = true;
             setDb(
               bindDatabaseToUserId(
-                { ...res.nextDb, isAuthenticated: true },
+                {
+                  ...res.nextDb,
+                  user: {
+                    ...res.nextDb.user,
+                    ...(remoteProfile ?? {}),
+                  },
+                  isAuthenticated: true,
+                },
                 data.user!.id,
                 data.user!.email ?? cleanEmail
               )
@@ -781,12 +818,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetStudyData = useCallback(() => {
-    const fresh = createSeedDatabase();
-    fresh.isAuthenticated = db.isAuthenticated;
-    fresh.themeMode = db.themeMode;
-    fresh.user = { ...fresh.user, id: db.user.id, email: db.user.email };
-    setDb(fresh);
-  }, [db.isAuthenticated, db.themeMode, db.user.email, db.user.id]);
+    const resetStamp = new Date().toISOString();
+    setDb((prev) => ({
+      ...prev,
+      historyResetAt: resetStamp,
+      studySessions: [],
+      userAnswers: [],
+      errorRecords: [],
+      studyCalendar: [],
+      studyGoals: [],
+      reviewRecords: [],
+      studyRecommendations: [],
+      aiChatHistory: [],
+      questions: prev.questions.map((q) => ({
+        ...q,
+        isFavorite: false,
+        markedForReview: false,
+      })),
+      flashcards: prev.flashcards.map((fc) => ({
+        ...fc,
+        reviewCount: 0,
+        masteryLevel: "novo",
+        nextReviewDate: toYmd(),
+      })),
+      timer: {
+        ...prev.timer,
+        isRunning: false,
+        isPaused: false,
+        startedAtEpoch: null,
+        accumulatedSeconds: 0,
+      },
+    }));
+  }, []);
 
   // ---------------- Contests ----------------
   const setActiveContest = useCallback((contestId: string) => {

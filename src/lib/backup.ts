@@ -7,6 +7,7 @@ export const BACKUP_SCHEMA_VERSION = 2;
 export interface SanitizedBackupData {
   themeMode: AppDatabase["themeMode"];
   activeContestId: string;
+  historyResetAt?: string;
   preferences: {
     displayName: string;
     targetContestId: string;
@@ -69,6 +70,24 @@ export interface BackupRestoreReport {
   checksumVerified: boolean;
 }
 
+export function canonicalJsonStringify(value: unknown): string {
+  if (value === null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => (item === undefined ? "null" : canonicalJsonStringify(item))).join(",")}]`;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj)
+    .filter((k) => obj[k] !== undefined)
+    .sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJsonStringify(obj[k])}`).join(",")}}`;
+}
+
+export async function computeCanonicalSha256Hex(value: unknown): Promise<string> {
+  return computeSha256Hex(canonicalJsonStringify(value));
+}
+
 export async function computeSha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
   if (globalThis.crypto?.subtle) {
@@ -89,6 +108,7 @@ export function extractSanitizedStudyData(db: AppDatabase): SanitizedBackupData 
   return {
     themeMode: db.themeMode,
     activeContestId: db.activeContestId,
+    ...(db.historyResetAt ? { historyResetAt: db.historyResetAt } : {}),
     preferences: {
       displayName: db.user.displayName,
       targetContestId: db.user.targetContestId,
@@ -228,11 +248,15 @@ export async function parseAndRestoreBackup(
   let incomingData: SanitizedBackupData;
   let checksumVerified = false;
 
-  // Formato seguro v2 (com envelope + checksum SHA-256)
+  // Formato seguro v2 (com envelope + checksum SHA-256 — compatível com serialização bruta e canônica JSONB)
   if (obj.format === BACKUP_FORMAT && obj.data && typeof obj.data === "object") {
     const envelope = obj as unknown as RumoBackupEnvelope;
-    const expectedHash = await computeSha256Hex(JSON.stringify(envelope.data));
-    if (envelope.checksumSha256 !== expectedHash) {
+    const expectedRawHash = await computeSha256Hex(JSON.stringify(envelope.data));
+    const expectedCanonicalHash = await computeCanonicalSha256Hex(envelope.data);
+    if (
+      envelope.checksumSha256 !== expectedRawHash &&
+      envelope.checksumSha256 !== expectedCanonicalHash
+    ) {
       return {
         ok: false,
         error:
@@ -266,6 +290,7 @@ export async function parseAndRestoreBackup(
       ...currentDb,
       themeMode: incomingData.themeMode ?? currentDb.themeMode,
       activeContestId: incomingData.activeContestId || currentDb.activeContestId,
+      historyResetAt: incomingData.historyResetAt ?? currentDb.historyResetAt,
       user: {
         ...currentDb.user,
         displayName: incomingData.preferences?.displayName || currentDb.user.displayName,
@@ -423,6 +448,11 @@ export async function parseAndRestoreBackup(
 
   const nextDb: AppDatabase = {
     ...currentDb,
+    historyResetAt:
+      incomingData.historyResetAt &&
+      (!currentDb.historyResetAt || incomingData.historyResetAt > currentDb.historyResetAt)
+        ? incomingData.historyResetAt
+        : currentDb.historyResetAt,
     contests: contestsRes.merged,
     subjects: subjectsRes.merged,
     canonicalSubjects: cSubRes.merged,

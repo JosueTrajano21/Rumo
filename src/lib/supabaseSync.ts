@@ -1,6 +1,11 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { AppDatabase, ThemeMode, UserProfile } from "@/types/domain";
-import { computeSha256Hex, extractSanitizedStudyData, SanitizedBackupData } from "./backup";
+import {
+  computeCanonicalSha256Hex,
+  computeSha256Hex,
+  extractSanitizedStudyData,
+  SanitizedBackupData,
+} from "./backup";
 
 /**
  * Associa explicitamente todos os registros pessoais do workspace ao user_id real do Supabase Auth (Etapa 2).
@@ -148,8 +153,13 @@ export async function fetchCloudWorkspace(
   }
 
   const payload = data.payload as SanitizedBackupData;
-  const computed = await computeSha256Hex(JSON.stringify(payload));
-  if (data.checksum_sha256 && data.checksum_sha256 !== computed) {
+  const computedCanonical = await computeCanonicalSha256Hex(payload);
+  const computedRaw = await computeSha256Hex(JSON.stringify(payload));
+  if (
+    data.checksum_sha256 &&
+    data.checksum_sha256 !== computedCanonical &&
+    data.checksum_sha256 !== computedRaw
+  ) {
     return {
       found: false,
       error: "Snapshot na nuvem com checksum divergente — preservando cópia local segura.",
@@ -169,7 +179,7 @@ export async function saveCloudWorkspace(
   db: AppDatabase
 ): Promise<{ ok: boolean; updatedAt?: string; error?: string }> {
   const sanitized = extractSanitizedStudyData(db);
-  const checksumSha256 = await computeSha256Hex(JSON.stringify(sanitized));
+  const checksumSha256 = await computeCanonicalSha256Hex(sanitized);
   const nowIso = new Date().toISOString();
 
   const { error } = await client.from("user_workspace_snapshots").upsert(

@@ -475,6 +475,7 @@ export interface AppDatabase {
   questionClassifications: QuestionClassification[];
   studyRecommendations: StudyRecommendation[];
   aiChatHistory?: PersistedAiMessage[];
+  historyResetAt?: string;
   timer: TimerState;
   aiSettings: AiSettings;
 }
