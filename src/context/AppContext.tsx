@@ -11,15 +11,19 @@ import {
   EditalDocument,
   EditalEquivalence,
   Exam,
+  ExamArea,
   Flashcard,
   FlashcardMastery,
   GoalMetricType,
   GoalPeriod,
   IncidenceLevel,
+  IncidenceValidationRecord,
   PersistedAiMessage,
   Question,
   QuestionClassification,
+  QuestionFilterPresetPayload,
   QuestionValidationStatus,
+  SavedQuestionFilterPreset,
   StudiedEntryItem,
   StudyCalendarItem,
   StudyGoal,
@@ -29,8 +33,10 @@ import {
   UserProfile,
 } from "@/types/domain";
 import { createSeedDatabase, migrateDatabaseToV2 } from "@/data/seedDatabase";
+import { compactQuestionsForPersistence } from "@/data/seedAocpQuestions";
 import { addDaysYmd, toYmd } from "@/lib/dateUtils";
 import { generateAiEquivalenceSuggestions } from "@/lib/equivalence";
+import { computeQuestionDedupKey } from "@/lib/questionFilters";
 import {
   BackupRestoreReport,
   createSanitizedBackup,
@@ -56,6 +62,7 @@ export type CloudSyncStatus = "not_configured" | "idle" | "syncing" | "synced" |
 export interface SubmitAnswerResult {
   isCorrect: boolean;
   correctLetter: AlternativeLetter;
+  isAnnulled?: boolean;
 }
 
 interface AppContextValue {
@@ -96,6 +103,7 @@ interface AppContextValue {
     institution: string;
     description: string;
     accentColor: string;
+    area?: ExamArea;
     initialSubjectName?: string;
   }) => void;
   // Equivalência & Taxonomia Centralizada
@@ -126,7 +134,9 @@ interface AppContextValue {
   }) => SubmitAnswerResult | null;
   toggleFavorite: (questionId: string) => void;
   toggleMarkForReview: (questionId: string) => void;
-  addQuestion: (question: Omit<Question, "id">) => void;
+  saveFilterPreset: (name: string, filters: QuestionFilterPresetPayload) => void;
+  deleteFilterPreset: (presetId: string) => void;
+  addQuestion: (question: Omit<Question, "id">) => { ok: boolean; duplicateOf?: string };
   updateQuestionValidation: (
     questionId: string,
     patch: {
@@ -237,6 +247,8 @@ interface AppContextValue {
     >
   ) => void;
   addClassification: (input: {
+    contestId?: string;
+    area?: ExamArea;
     subjectId: string;
     canonicalTopicId?: string;
     topicName: string;
@@ -247,6 +259,24 @@ interface AppContextValue {
     militaryAocpExamsTotal: number;
     militaryAocpQuestionCount: number;
     inCurrentEdital: boolean;
+    justification?: string;
+    evidenceExams?: string[];
+  }) => void;
+  saveRadarValidation: (input: {
+    contestId: string;
+    area?: ExamArea;
+    subjectId: string;
+    canonicalTopicId: string;
+    topicName: string;
+    subtopicName: string;
+    previousLevel: IncidenceLevel;
+    currentLevel: IncidenceLevel;
+    justification: string;
+    evidenceExams: string[];
+    questionCount: number;
+    lastExamQuestionCount: number;
+    examsPresent: number;
+    examsTotal: number;
   }) => void;
   addExam: (exam: Omit<Exam, "id" | "importedAt">) => void;
   // AI Recommendations, Settings & Persistent Chat
@@ -471,12 +501,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [db.themeMode, resolvedTheme, hydrated]);
 
-  // Persiste cache local (SEM gravar isAuthenticated=true nem credenciais)
+  // Persiste cache local compacto (SEM gravar isAuthenticated=true, credenciais ou catálogo oficial imutável)
   useEffect(() => {
     if (!hydrated) return;
     try {
       const safeLocalCopy: AppDatabase = {
         ...db,
+        questions: compactQuestionsForPersistence(db.questions),
         isAuthenticated: false,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(safeLocalCopy));
@@ -876,12 +907,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       institution: string;
       description: string;
       accentColor: string;
+      area?: ExamArea;
       initialSubjectName?: string;
     }) => {
       const id = `contest-${Date.now()}`;
       const newContest: Contest = {
         id,
         slug: input.shortName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+        area: input.area ?? "policia_militar",
         name: input.name,
         shortName: input.shortName,
         institution: input.institution,
@@ -1082,7 +1115,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!question) return null;
 
       const correctLetter = question.answerKey.correctLetter;
-      const isCorrect = !question.answerKey.isAnnulled && params.selectedLetter === correctLetter;
+      // Regra obrigatória (Seção 13): questões anuladas NÃO podem ser contabilizadas como acerto ou erro!
+      if (question.answerKey.isAnnulled || question.validationStatus === "annulled") {
+        return { isCorrect: false, correctLetter, isAnnulled: true };
+      }
+      const isCorrect = params.selectedLetter === correctLetter;
       const nowIso = new Date().toISOString();
       const todayYmd = toYmd();
 
@@ -1207,20 +1244,69 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const addQuestion = useCallback((question: Omit<Question, "id">) => {
-    const id = `q-custom-${Date.now()}`;
+  const saveFilterPreset = useCallback((name: string, filters: QuestionFilterPresetPayload) => {
+    const cleanName = name.trim();
+    if (!cleanName) return;
+    const preset: SavedQuestionFilterPreset = {
+      id: `preset-${Date.now()}`,
+      name: cleanName,
+      createdAt: new Date().toISOString(),
+      filters,
+    };
     setDb((prev) => ({
       ...prev,
-      questions: [
-        {
-          ...question,
-          id,
-          answerKey: { ...question.answerKey, questionId: id },
-        },
-        ...prev.questions,
-      ],
+      savedFilterPresets: [preset, ...(prev.savedFilterPresets ?? [])].slice(0, 20),
     }));
   }, []);
+
+  const deleteFilterPreset = useCallback((presetId: string) => {
+    setDb((prev) => ({
+      ...prev,
+      savedFilterPresets: (prev.savedFilterPresets ?? []).filter((p) => p.id !== presetId),
+    }));
+  }, []);
+
+  const addQuestion = useCallback(
+    (question: Omit<Question, "id">): { ok: boolean; duplicateOf?: string } => {
+      const dk = computeQuestionDedupKey(question);
+      const existingDup = db.questions.find((q) => computeQuestionDedupKey(q) === dk);
+      if (existingDup) {
+        if (question.bookletType && !(existingDup.bookletVariants ?? []).includes(question.bookletType)) {
+          setDb((prev) => ({
+            ...prev,
+            questions: prev.questions.map((q) =>
+              q.id === existingDup.id
+                ? {
+                    ...q,
+                    bookletVariants: Array.from(
+                      new Set([...(q.bookletVariants ?? []), question.bookletType!])
+                    ),
+                  }
+                : q
+            ),
+          }));
+        }
+        return { ok: false, duplicateOf: existingDup.code };
+      }
+
+      const id = `q-custom-${Date.now()}`;
+      setDb((prev) => ({
+        ...prev,
+        questions: [
+          {
+            ...question,
+            id,
+            dedupKey: dk,
+            bookletVariants: question.bookletType ? [question.bookletType] : [],
+            answerKey: { ...question.answerKey, questionId: id },
+          },
+          ...prev.questions,
+        ],
+      }));
+      return { ok: true };
+    },
+    [db.questions]
+  );
 
   const updateQuestionValidation = useCallback(
     (
@@ -1879,6 +1965,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const addClassification = useCallback(
     (input: {
+      contestId?: string;
+      area?: ExamArea;
       subjectId: string;
       canonicalTopicId?: string;
       topicName: string;
@@ -1889,17 +1977,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       militaryAocpExamsTotal: number;
       militaryAocpQuestionCount: number;
       inCurrentEdital: boolean;
+      justification?: string;
+      evidenceExams?: string[];
     }) => {
       const totalQ = Math.max(input.militaryAocpQuestionCount, input.lastExamQuestionCount);
+      const nowIso = new Date().toISOString();
+      const targetContestId = input.contestId || db.activeContestId;
+      const targetContest = db.contests.find((c) => c.id === targetContestId);
+      const auditEntry: IncidenceValidationRecord = {
+        validatedBy: db.user.fullName || db.user.displayName,
+        validatedAt: nowIso,
+        previousLevel: "sem_historico",
+        currentLevel: input.incidenceLevel,
+        justification:
+          input.justification?.trim() || "Classificação cadastrada e validada manualmente.",
+        evidenceExams: input.evidenceExams ?? [],
+      };
       const newCls: QuestionClassification = {
         id: `cls-man-${Date.now()}`,
-        contestId: db.activeContestId,
+        area: input.area ?? targetContest?.area ?? "policia_militar",
+        contestId: targetContestId,
         subjectId: input.subjectId,
         canonicalTopicId: input.canonicalTopicId,
         topicName: input.topicName.trim(),
         subtopicName: input.subtopicName.trim(),
         questionCount: totalQ,
-        percentage: Number(Math.min(100, (totalQ / 210) * 100).toFixed(1)),
+        percentage:
+          input.militaryAocpExamsTotal > 0
+            ? Number(
+                ((input.militaryAocpExamsPresent / input.militaryAocpExamsTotal) * 100).toFixed(1)
+              )
+            : 0,
         incidenceLevel: input.incidenceLevel,
         examsAnalyzed: input.militaryAocpExamsTotal,
         lastExamQuestionCount: input.lastExamQuestionCount,
@@ -1907,18 +2015,113 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         militaryAocpExamsTotal: input.militaryAocpExamsTotal,
         militaryAocpQuestionCount: input.militaryAocpQuestionCount,
         militaryAocpChanceLevel: input.incidenceLevel,
-        isMilitaryAocpFocus: true,
+        evidenceExams: input.evidenceExams ?? [],
+        validationHistory: [auditEntry],
         provenance: "user_reviewed",
         manuallyVerified: true,
         inCurrentEdital: input.inCurrentEdital,
-        updatedAt: new Date().toISOString(),
+        updatedAt: nowIso,
       };
       setDb((prev) => ({
         ...prev,
         questionClassifications: [newCls, ...prev.questionClassifications],
       }));
     },
-    [db.activeContestId]
+    [db.activeContestId, db.contests, db.user.displayName, db.user.fullName]
+  );
+
+  const saveRadarValidation = useCallback(
+    (input: {
+      contestId: string;
+      area?: ExamArea;
+      subjectId: string;
+      canonicalTopicId: string;
+      topicName: string;
+      subtopicName: string;
+      previousLevel: IncidenceLevel;
+      currentLevel: IncidenceLevel;
+      justification: string;
+      evidenceExams: string[];
+      questionCount: number;
+      lastExamQuestionCount: number;
+      examsPresent: number;
+      examsTotal: number;
+    }) => {
+      const nowIso = new Date().toISOString();
+      const record: IncidenceValidationRecord = {
+        validatedBy: db.user.fullName || db.user.displayName,
+        validatedAt: nowIso,
+        previousLevel: input.previousLevel,
+        currentLevel: input.currentLevel,
+        justification:
+          input.justification.trim() ||
+          `Classificação confirmada/ajustada manualmente (${input.examsPresent}/${input.examsTotal} provas).`,
+        evidenceExams: input.evidenceExams,
+      };
+
+      setDb((prev) => {
+        const existingIdx = prev.questionClassifications.findIndex(
+          (c) =>
+            c.contestId === input.contestId &&
+            c.canonicalTopicId === input.canonicalTopicId
+        );
+        if (existingIdx >= 0) {
+          const cur = prev.questionClassifications[existingIdx];
+          const updated: QuestionClassification = {
+            ...cur,
+            area: input.area ?? cur.area,
+            incidenceLevel: input.currentLevel,
+            militaryAocpChanceLevel: input.currentLevel,
+            questionCount: input.questionCount,
+            lastExamQuestionCount: input.lastExamQuestionCount,
+            examsAnalyzed: input.examsTotal,
+            militaryAocpExamsPresent: input.examsPresent,
+            militaryAocpExamsTotal: input.examsTotal,
+            evidenceExams: input.evidenceExams,
+            validationHistory: [record, ...(cur.validationHistory ?? [])],
+            provenance: "user_reviewed",
+            manuallyVerified: true,
+            updatedAt: nowIso,
+          };
+          const next = [...prev.questionClassifications];
+          next[existingIdx] = updated;
+          return { ...prev, questionClassifications: next };
+        }
+
+        const created: QuestionClassification = {
+          id: `cls-man-${Date.now()}`,
+          area: input.area,
+          contestId: input.contestId,
+          subjectId: input.subjectId,
+          canonicalTopicId: input.canonicalTopicId,
+          topicName: input.topicName,
+          subtopicName: input.subtopicName,
+          questionCount: input.questionCount,
+          percentage:
+            input.examsTotal > 0
+              ? Number(((input.examsPresent / input.examsTotal) * 100).toFixed(1))
+              : 0,
+          incidenceLevel: input.currentLevel,
+          examsAnalyzed: input.examsTotal,
+          lastExamQuestionCount: input.lastExamQuestionCount,
+          militaryAocpExamsPresent: input.examsPresent,
+          militaryAocpExamsTotal: input.examsTotal,
+          militaryAocpQuestionCount: input.questionCount,
+          militaryAocpChanceLevel: input.currentLevel,
+          evidenceExams: input.evidenceExams,
+          validationHistory: [record],
+          provenance: "user_reviewed",
+          manuallyVerified: true,
+          inCurrentEdital: true,
+          updatedAt: nowIso,
+        };
+        return {
+          ...prev,
+          questionClassifications: [created, ...prev.questionClassifications],
+        };
+      });
+    },
+    [db.user.displayName, db.user.fullName]
   );
 
   const addExam = useCallback((exam: Omit<Exam, "id" | "importedAt">) => {
@@ -2058,6 +2261,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       submitAnswer,
       toggleFavorite,
       toggleMarkForReview,
+      saveFilterPreset,
+      deleteFilterPreset,
       addQuestion,
       updateQuestionValidation,
       updateErrorNotes,
@@ -2082,6 +2287,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       importEditalDocument,
       updateClassification,
       addClassification,
+      saveRadarValidation,
       addExam,
       approveRecommendation,
       rejectRecommendation,
@@ -2122,6 +2328,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       submitAnswer,
       toggleFavorite,
       toggleMarkForReview,
+      saveFilterPreset,
+      deleteFilterPreset,
       addQuestion,
       updateQuestionValidation,
       updateErrorNotes,
@@ -2146,6 +2354,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       importEditalDocument,
       updateClassification,
       addClassification,
+      saveRadarValidation,
       addExam,
       approveRecommendation,
       rejectRecommendation,

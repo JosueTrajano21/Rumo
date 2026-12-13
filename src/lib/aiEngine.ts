@@ -1,5 +1,6 @@
 import { AppDatabase, Question } from "@/types/domain";
 import { computeContestMetrics } from "./analytics";
+import { computeRadarAnalysis } from "./radarEngine";
 
 export type AiRole = "professor" | "analista" | "assistente";
 
@@ -196,8 +197,9 @@ export function generateGroundedAiReply(
   }
 
   // agentRole === "assistente"
-  const highIncidence = db.questionClassifications
-    .filter((c) => c.contestId === db.activeContestId && c.incidenceLevel === "alta")
+  const radar = computeRadarAnalysis(db, { mode: "contest", contestId: db.activeContestId });
+  const highIncidence = radar.topics
+    .filter((t) => t.effectiveLevel === "alta")
     .slice(0, 4);
   const currentEdital = db.editalDocuments.find(
     (e) => e.contestId === db.activeContestId && e.isCurrent

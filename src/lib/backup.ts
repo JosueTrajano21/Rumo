@@ -1,5 +1,11 @@
 import { AppDatabase, ErrorRecord, StudySession, UserAnswer } from "@/types/domain";
 import { migrateDatabaseToV2 } from "@/data/seedDatabase";
+import {
+  compactQuestionsForPersistence,
+  enrichQuestionsWithTaxonomy,
+  isLegacyOrAiQuestion,
+} from "@/data/seedAocpQuestions";
+import { computeQuestionDedupKey } from "@/lib/questionFilters";
 
 export const BACKUP_FORMAT = "rumo-qopm-backup";
 export const BACKUP_SCHEMA_VERSION = 2;
@@ -37,6 +43,7 @@ export interface SanitizedBackupData {
   editalDocuments: AppDatabase["editalDocuments"];
   questionClassifications: AppDatabase["questionClassifications"];
   studyRecommendations: AppDatabase["studyRecommendations"];
+  savedFilterPresets?: AppDatabase["savedFilterPresets"];
 }
 
 export interface RumoBackupEnvelope {
@@ -127,7 +134,7 @@ export function extractSanitizedStudyData(db: AppDatabase): SanitizedBackupData 
     subjects: db.subjects,
     topics: db.topics,
     exams: db.exams,
-    questions: db.questions,
+    questions: compactQuestionsForPersistence(db.questions),
     userAnswers: db.userAnswers,
     errorRecords: db.errorRecords,
     studySessions: db.studySessions,
@@ -138,6 +145,7 @@ export function extractSanitizedStudyData(db: AppDatabase): SanitizedBackupData 
     editalDocuments: db.editalDocuments,
     questionClassifications: db.questionClassifications,
     studyRecommendations: db.studyRecommendations,
+    ...(db.savedFilterPresets?.length ? { savedFilterPresets: db.savedFilterPresets } : {}),
   };
 }
 
@@ -286,6 +294,7 @@ export async function parseAndRestoreBackup(
   }
 
   if (mode === "replace") {
+    const hydratedQuestions = enrichQuestionsWithTaxonomy(incomingData.questions ?? []);
     const nextDb: AppDatabase = {
       ...currentDb,
       themeMode: incomingData.themeMode ?? currentDb.themeMode,
@@ -301,17 +310,17 @@ export async function parseAndRestoreBackup(
         avatarInitials: incomingData.preferences?.avatarInitials || currentDb.user.avatarInitials,
         bio: incomingData.preferences?.bio ?? currentDb.user.bio,
       },
-      examBoards: incomingData.examBoards ?? currentDb.examBoards,
-      contests: incomingData.contests ?? currentDb.contests,
-      positions: incomingData.positions ?? currentDb.positions,
-      canonicalSubjects: incomingData.canonicalSubjects ?? currentDb.canonicalSubjects,
-      canonicalTopics: incomingData.canonicalTopics ?? currentDb.canonicalTopics,
-      canonicalSubtopics: incomingData.canonicalSubtopics ?? currentDb.canonicalSubtopics,
+      examBoards: currentDb.examBoards,
+      contests: currentDb.contests,
+      positions: currentDb.positions,
+      canonicalSubjects: currentDb.canonicalSubjects,
+      canonicalTopics: currentDb.canonicalTopics,
+      canonicalSubtopics: currentDb.canonicalSubtopics,
       editalEquivalences: incomingData.editalEquivalences ?? currentDb.editalEquivalences,
-      subjects: incomingData.subjects ?? currentDb.subjects,
-      topics: incomingData.topics ?? currentDb.topics,
-      exams: incomingData.exams ?? currentDb.exams,
-      questions: incomingData.questions ?? currentDb.questions,
+      subjects: currentDb.subjects,
+      topics: currentDb.topics,
+      exams: currentDb.exams,
+      questions: hydratedQuestions,
       userAnswers: incomingData.userAnswers,
       errorRecords: incomingData.errorRecords ?? [],
       studySessions: incomingData.studySessions,
@@ -320,9 +329,11 @@ export async function parseAndRestoreBackup(
       flashcards: incomingData.flashcards ?? [],
       reviewRecords: incomingData.reviewRecords ?? [],
       editalDocuments: incomingData.editalDocuments ?? currentDb.editalDocuments,
-      questionClassifications:
-        incomingData.questionClassifications ?? currentDb.questionClassifications,
+      questionClassifications: (incomingData.questionClassifications ?? []).filter(
+        (c) => c.manuallyVerified && !/^cls-\d+$/.test(c.id)
+      ),
       studyRecommendations: incomingData.studyRecommendations ?? [],
+      savedFilterPresets: incomingData.savedFilterPresets ?? currentDb.savedFilterPresets ?? [],
     };
 
     return {
@@ -335,7 +346,7 @@ export async function parseAndRestoreBackup(
         answersAdded: incomingData.userAnswers.length,
         answersSkippedDuplicate: 0,
         errorsMerged: (incomingData.errorRecords ?? []).length,
-        questionsAdded: incomingData.questions.length,
+        questionsAdded: hydratedQuestions.length,
         flashcardsAdded: (incomingData.flashcards ?? []).length,
         calendarAdded: (incomingData.studyCalendar ?? []).length,
         goalsAdded: (incomingData.studyGoals ?? []).length,
@@ -390,17 +401,24 @@ export async function parseAndRestoreBackup(
     answersAdded += 1;
   }
 
-  // Questões deduplicadas por ID e código, preservando favoritos, revisões e validações
+  // Questões deduplicadas por ID, código e dedupKey (ignorando questões legadas ou geradas por IA)
   const mergedQuestions = [...currentDb.questions];
   const questionIndexById = new Map<string, number>();
   const questionIndexByCode = new Map<string, number>();
+  const questionIndexByDedup = new Map<string, number>();
   mergedQuestions.forEach((q, idx) => {
     questionIndexById.set(q.id, idx);
     questionIndexByCode.set(q.code, idx);
+    questionIndexByDedup.set(computeQuestionDedupKey(q), idx);
   });
   let questionsAdded = 0;
   for (const q of incomingData.questions) {
-    const existingIdx = questionIndexById.get(q.id) ?? questionIndexByCode.get(q.code);
+    if (isLegacyOrAiQuestion(q)) continue;
+    const dk = computeQuestionDedupKey(q);
+    const existingIdx =
+      questionIndexById.get(q.id) ??
+      questionIndexByCode.get(q.code) ??
+      questionIndexByDedup.get(dk);
     if (existingIdx !== undefined) {
       const cur = mergedQuestions[existingIdx];
       const useIncomingValidation =
@@ -420,7 +438,8 @@ export async function parseAndRestoreBackup(
     }
     questionIndexById.set(q.id, mergedQuestions.length);
     questionIndexByCode.set(q.code, mergedQuestions.length);
-    mergedQuestions.push(q);
+    questionIndexByDedup.set(dk, mergedQuestions.length);
+    mergedQuestions.push({ ...q, dedupKey: dk });
     questionsAdded += 1;
   }
 
@@ -435,8 +454,14 @@ export async function parseAndRestoreBackup(
   const examsRes = mergeById(currentDb.exams, incomingData.exams ?? []);
   const editalRes = mergeById(currentDb.editalDocuments, incomingData.editalDocuments ?? []);
   const clsRes = mergeById(
-    currentDb.questionClassifications,
-    incomingData.questionClassifications ?? []
+    currentDb.questionClassifications.filter((c) => !/^cls-\d+$/.test(c.id)),
+    (incomingData.questionClassifications ?? []).filter(
+      (c) => c.manuallyVerified && !/^cls-\d+$/.test(c.id)
+    )
+  );
+  const presetsRes = mergeById(
+    currentDb.savedFilterPresets ?? [],
+    incomingData.savedFilterPresets ?? []
   );
   const recRes = mergeById(currentDb.studyRecommendations, incomingData.studyRecommendations ?? []);
   const cSubRes = mergeById(currentDb.canonicalSubjects, incomingData.canonicalSubjects ?? []);
@@ -471,6 +496,7 @@ export async function parseAndRestoreBackup(
     editalDocuments: editalRes.merged,
     questionClassifications: clsRes.merged,
     studyRecommendations: recRes.merged,
+    savedFilterPresets: presetsRes.merged,
   };
 
   return {

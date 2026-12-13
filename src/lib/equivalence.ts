@@ -13,6 +13,9 @@ import {
   UserAnswer,
 } from "@/types/domain";
 import { addDaysYmd, toYmd } from "./dateUtils";
+import { inferQuestionArea } from "@/data/seedAocpQuestions";
+import { deduplicateQuestions } from "./questionFilters";
+import { computeRadarAnalysis } from "./radarEngine";
 
 /**
  * Resolve quais concursos possuem um dado assunto ou subassunto em seus editais validados.
@@ -90,13 +93,20 @@ export function getSessionsForContest(db: AppDatabase, contestId: string): Study
 }
 
 /**
- * Retorna respostas únicas que se aplicam a um concurso (diretas + equivalentes).
+ * Retorna respostas únicas que se aplicam a um concurso (diretas + equivalentes),
+ * excluindo respostas ligadas a questões oficialmente anuladas (Seção 13).
  */
 export function getAnswersForContest(db: AppDatabase, contestId: string): UserAnswer[] {
+  const annulledIds = new Set(
+    db.questions
+      .filter((q) => q.answerKey.isAnnulled || q.validationStatus === "annulled")
+      .map((q) => q.id)
+  );
   const seen = new Set<string>();
   const out: UserAnswer[] = [];
   for (const a of db.userAnswers) {
     if (seen.has(a.id)) continue;
+    if (annulledIds.has(a.questionId)) continue;
     if (doesRecordApplyToContest(a, contestId, db)) {
       seen.add(a.id);
       out.push(a);
@@ -170,12 +180,18 @@ export function computeGlobalAccounting(db: AppDatabase): GlobalAccountingSummar
     realSessionCorrect += s.questionsCorrect;
   }
 
-  // Soma real única de respostas do banco
+  // Soma real única de respostas do banco (excluindo questões anuladas)
+  const annulledIds = new Set(
+    db.questions
+      .filter((q) => q.answerKey.isAnnulled || q.validationStatus === "annulled")
+      .map((q) => q.id)
+  );
   const seenAns = new Set<string>();
   let realBankQuestions = 0;
   let realBankCorrect = 0;
   for (const a of db.userAnswers) {
     if (seenAns.has(a.id)) continue;
+    if (annulledIds.has(a.questionId)) continue;
     seenAns.add(a.id);
     realBankQuestions += 1;
     if (a.isCorrect) realBankCorrect += 1;
@@ -571,13 +587,13 @@ export function computeTopicHierarchyForContest(
 // ============================================================================
 
 export function isQuestionFromMilitaryExam(q: Question): boolean {
-  if (typeof q.isMilitaryExam === "boolean") return q.isMilitaryExam;
-  if (q.contestId === "contest-pmpe-qopm" || q.contestId === "contest-pmpe-sd") return true;
-  return /\b(pmpe|pm-go|pmgo|pm-df|pmdf|pm-es|pmes|pmto|pmsc|cbmpe|militar)\b/i.test(
-    `${q.originContestName ?? ""} ${q.originLabel}`
-  );
+  return inferQuestionArea(q) === "policia_militar";
 }
 
+/**
+ * Consulta a incidência real de um assunto ESTRITAMENTE para o concurso selecionado.
+ * REGRA INEGOCIÁVEL (Parte 1 — Seção 2): NUNCA reutiliza incidência de um concurso em outro.
+ */
 export function getTopicIncidenceMeta(
   db: AppDatabase,
   canonicalTopicId?: string,
@@ -593,26 +609,25 @@ export function getTopicIncidenceMeta(
   classification?: QuestionClassification;
 } | null {
   if (!canonicalTopicId) return null;
-  const cls =
-    db.questionClassifications.find(
-      (c) => c.contestId === contestId && c.canonicalTopicId === canonicalTopicId
-    ) ?? db.questionClassifications.find((c) => c.canonicalTopicId === canonicalTopicId);
-  if (!cls) return null;
-  const level = cls.militaryAocpChanceLevel ?? cls.incidenceLevel;
+  const radar = computeRadarAnalysis(db, { mode: "contest", contestId });
+  const row = radar.topics.find((t) => t.canonicalTopicId === canonicalTopicId);
+  if (!row) return null;
+
+  const level = row.effectiveLevel;
   const labelMap: Record<IncidenceLevel, { label: string; shortLabel: string }> = {
-    alta: { label: "Alta chance / incidência", shortLabel: "Alta" },
-    media: { label: "Média chance / incidência", shortLabel: "Média" },
+    alta: { label: "Alta incidência histórica", shortLabel: "Alta" },
+    media: { label: "Média incidência histórica", shortLabel: "Média" },
     baixa: { label: "Pouca / baixa incidência", shortLabel: "Pouca" },
-    sem_historico: { label: "Novo / sem histórico", shortLabel: "Novo" },
+    sem_historico: { label: "Dados insuficientes / Sem histórico", shortLabel: "Sem hist." },
   };
   return {
     level,
     ...labelMap[level],
-    lastExamCount: cls.lastExamQuestionCount ?? 0,
-    militaryExamsPresent: cls.militaryAocpExamsPresent ?? cls.examsAnalyzed,
-    militaryExamsTotal: cls.militaryAocpExamsTotal ?? 6,
-    manuallyVerified: cls.manuallyVerified,
-    classification: cls,
+    lastExamCount: row.lastExamQuestionCount,
+    militaryExamsPresent: row.examsPresent,
+    militaryExamsTotal: row.examsTotal,
+    manuallyVerified: row.manuallyVerified,
+    classification: row.manualClassification,
   };
 }
 
@@ -625,10 +640,14 @@ export function getAocpQuestionsForPmpeEdital(
       .filter((eq) => eq.contestId === "contest-pmpe-qopm" && eq.validatedByUser)
       .map((eq) => eq.canonicalTopicId)
   );
+  const { unique } = deduplicateQuestions(db.questions);
 
-  return db.questions.filter((q) => {
+  return unique.filter((q) => {
+    if (q.provenance === "ai_generated") return false;
     if (q.examBoardId !== "board-aocp") return false;
-    if (options?.militaryOnly && !isQuestionFromMilitaryExam(q)) return false;
+    if (options?.militaryOnly !== false && inferQuestionArea(q) !== "policia_militar") {
+      return false;
+    }
     if (q.contestId === "contest-pmpe-qopm") return true;
     if (q.canonicalTopicId && pmpeTopicIds.has(q.canonicalTopicId)) return true;
     return false;
@@ -676,7 +695,9 @@ export function computeAocpAnalytics(
   db: AppDatabase,
   options?: { militaryOnly?: boolean }
 ): AocpAnalyticsSummary {
-  const aocpQuestions = getAocpQuestionsForPmpeEdital(db, options);
+  const aocpQuestions = getAocpQuestionsForPmpeEdital(db, options).filter(
+    (q) => !q.answerKey.isAnnulled && q.validationStatus !== "annulled"
+  );
   const aocpIds = new Set(aocpQuestions.map((q) => q.id));
   const aocpAnswers = db.userAnswers.filter((a) => aocpIds.has(a.questionId));
 

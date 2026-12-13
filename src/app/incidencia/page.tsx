@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -9,9 +9,12 @@ import {
   Check,
   CheckCircle2,
   Edit3,
+  ExternalLink,
+  FileText,
   Flame,
+  History,
   Info,
-  Plus,
+  Layers,
   Shield,
   Target,
   TrendingUp,
@@ -27,21 +30,31 @@ import {
   YAxis,
 } from "recharts";
 import { useApp } from "@/context/AppContext";
-import { IncidenceLevel, QuestionClassification } from "@/types/domain";
-import { ProvenanceTag } from "@/components/ui/ProvenanceTag";
+import {
+  EXAM_AREA_LABELS,
+  ExamArea,
+  IncidenceLevel,
+} from "@/types/domain";
+import {
+  computeRadarAnalysis,
+  RadarScope,
+  RadarTopicRow,
+} from "@/lib/radarEngine";
+import { PENDING_OFFICIAL_EXAMS_CATALOG } from "@/data/seedCatalog";
+import { formatBrDate } from "@/lib/dateUtils";
 
 const LEVEL_META: Record<
   IncidenceLevel,
   { label: string; shortLabel: string; badge: string; bar: string }
 > = {
   alta: {
-    label: "Alta incidência / Alta chance",
+    label: "Alta incidência histórica",
     shortLabel: "Alta",
     badge: "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200",
     bar: "#E11D48",
   },
   media: {
-    label: "Média incidência / Média chance",
+    label: "Média incidência histórica",
     shortLabel: "Média",
     badge: "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
     bar: "#D97706",
@@ -53,257 +66,482 @@ const LEVEL_META: Record<
     bar: "#2563EB",
   },
   sem_historico: {
-    label: "Conteúdo novo / Sem histórico",
-    shortLabel: "Novo",
+    label: "Dados insuficientes / Sem histórico",
+    shortLabel: "Sem hist.",
     badge: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
     bar: "#64748B",
   },
 };
 
-const MILITARY_AOCP_EXAMS_REFERENCE = [
-  "PMPE Oficial (QOPM) 2024 — Última prova",
-  "PMPE Soldado 2024",
-  "CBMPE Oficial/Soldado 2024",
-  "PMDF 2023",
-  "PMGO Oficial/Cadete 2022",
-  "PMES 2022",
-];
-
 export default function IncidenciaPage() {
-  const { db, activeContest, activeSubjects, updateClassification, addClassification } = useApp();
-  const [militaryAocpOnly, setMilitaryAocpOnly] = useState(true);
+  const { db, activeContest, setActiveContest, saveRadarValidation } = useApp();
+
+  // Escopo do Radar: concurso isolado (padrão acompanhando activeContest) OU análise combinada explícita
+  const [radarMode, setRadarMode] = useState<"contest" | "combined">("contest");
+  const [selectedContestId, setSelectedContestId] = useState<string>(db.activeContestId);
+
+  // Controles da Análise Combinada explícita
+  const [combinedPreset, setCombinedPreset] = useState<"mil_aocp" | "mil_all" | "custom">("mil_aocp");
+  const [combinedAreas, setCombinedAreas] = useState<ExamArea[]>(["policia_militar"]);
+  const [combinedBoardIds, setCombinedBoardIds] = useState<string[]>(["board-aocp"]);
+  const [combinedExamIds, setCombinedExamIds] = useState<string[]>([]);
+  const [yearFrom, setYearFrom] = useState<string>("");
+  const [yearTo, setYearTo] = useState<string>("");
+
+  // Filtros visuais da tabela e painéis
+  const [radarSubjectId, setRadarSubjectId] = useState<string>("all");
   const [levelFilter, setLevelFilter] = useState<"all" | IncidenceLevel>("all");
-  const [subjectFilter, setSubjectFilter] = useState("all");
-  const [radarSubjectId, setRadarSubjectId] = useState("all");
-  const [editing, setEditing] = useState<QuestionClassification | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
+  const [showSources, setShowSources] = useState(false);
+
+  // Modal de validação manual com auditoria completa (Parte 1 — Seção 4)
+  const [validatingRow, setValidatingRow] = useState<RadarTopicRow | null>(null);
+  const [valLevel, setValLevel] = useState<IncidenceLevel>("alta");
+  const [valJustification, setValJustification] = useState("");
+  const [valEvidenceExams, setValEvidenceExams] = useState<string[]>([]);
   const [toast, setToast] = useState("");
 
-  // Form novo registro de incidência
-  const [newSubjectId, setNewSubjectId] = useState(activeSubjects[0]?.id ?? "");
-  const [newCanonicalTopicId, setNewCanonicalTopicId] = useState("");
-  const [newTopicName, setNewTopicName] = useState("");
-  const [newSubtopicName, setNewSubtopicName] = useState("");
-  const [newLevel, setNewLevel] = useState<IncidenceLevel>("alta");
-  const [newLastExamCount, setNewLastExamCount] = useState("2");
-  const [newMilPresent, setNewMilPresent] = useState("5");
-  const [newMilQuestions, setNewMilQuestions] = useState("10");
+  // Sincroniza concurso selecionado no Radar quando a usuária troca o concurso ativo no menu global
+  useEffect(() => {
+    setSelectedContestId(db.activeContestId);
+    setRadarSubjectId("all");
+    setLevelFilter("all");
+  }, [db.activeContestId]);
 
-  const items = useMemo(
+  const scope: RadarScope = useMemo(() => {
+    if (radarMode === "contest") {
+      return {
+        mode: "contest",
+        contestId: selectedContestId,
+      };
+    }
+    if (combinedPreset === "mil_aocp") {
+      return {
+        mode: "combined",
+        contestId: selectedContestId,
+        areas: ["policia_militar"],
+        boardIds: ["board-aocp"],
+        combinedLabel: "Provas Militares — Instituto AOCP",
+      };
+    }
+    if (combinedPreset === "mil_all") {
+      return {
+        mode: "combined",
+        contestId: selectedContestId,
+        areas: ["policia_militar"],
+        combinedLabel: "Todas as Provas Militares (AOCP + UPENET + Cebraspe)",
+      };
+    }
+    return {
+      mode: "combined",
+      contestId: selectedContestId,
+      areas: combinedAreas.length > 0 ? combinedAreas : undefined,
+      boardIds: combinedBoardIds.length > 0 ? combinedBoardIds : undefined,
+      examIds: combinedExamIds.length > 0 ? combinedExamIds : undefined,
+      yearFrom: yearFrom ? Number(yearFrom) : undefined,
+      yearTo: yearTo ? Number(yearTo) : undefined,
+      combinedLabel: "Seleção Personalizada de Provas",
+    };
+  }, [
+    radarMode,
+    selectedContestId,
+    combinedPreset,
+    combinedAreas,
+    combinedBoardIds,
+    combinedExamIds,
+    yearFrom,
+    yearTo,
+  ]);
+
+  const radar = useMemo(() => computeRadarAnalysis(db, scope), [db, scope]);
+  const selectedContestObj = useMemo(
+    () => db.contests.find((c) => c.id === selectedContestId) ?? activeContest,
+    [db.contests, selectedContestId, activeContest]
+  );
+
+  // Exames elegíveis no seletor customizado respeitando área(s) selecionada(s)
+  const customExamOptions = useMemo(
     () =>
-      db.questionClassifications
-        .filter((c) => {
-          if (c.contestId !== db.activeContestId) return false;
-          if (militaryAocpOnly && c.isMilitaryAocpFocus === false) return false;
+      db.exams
+        .filter((ex) => {
+          if (combinedAreas.length > 0 && !combinedAreas.includes(ex.area)) return false;
+          if (combinedBoardIds.length > 0 && !combinedBoardIds.includes(ex.examBoardId)) return false;
           return true;
         })
-        .sort((a, b) => {
-          const aScore = (a.lastExamQuestionCount ?? 0) * 3 + (a.militaryAocpQuestionCount ?? a.questionCount);
-          const bScore = (b.lastExamQuestionCount ?? 0) * 3 + (b.militaryAocpQuestionCount ?? b.questionCount);
-          return bScore - aScore;
-        }),
-    [db.questionClassifications, db.activeContestId, militaryAocpOnly]
+        .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title)),
+    [db.exams, combinedAreas, combinedBoardIds]
   );
 
-  // Disciplinas presentes na matriz para o Radar Focado
-  const radarSubjects = useMemo(() => {
-    const ids = new Set(items.map((i) => i.subjectId));
-    return activeSubjects.filter((s) => ids.has(s.id));
-  }, [items, activeSubjects]);
-
-  const radarScopedItems = useMemo(
+  const radarScopedTopics = useMemo(
     () =>
       radarSubjectId === "all"
-        ? items
-        : items.filter((i) => i.subjectId === radarSubjectId),
-    [items, radarSubjectId]
+        ? radar.topics
+        : radar.topics.filter((t) => t.canonicalSubjectId === radarSubjectId),
+    [radar.topics, radarSubjectId]
   );
 
-  // Bloco 1 do Radar: O que MAIS caiu na Última Prova (PMPE Oficial 2024 — AOCP)
   const topLastExam = useMemo(
     () =>
-      [...radarScopedItems]
-        .filter((i) => (i.lastExamQuestionCount ?? 0) > 0)
+      [...radarScopedTopics]
+        .filter((t) => t.lastExamQuestionCount > 0)
         .sort(
           (a, b) =>
-            (b.lastExamQuestionCount ?? 0) - (a.lastExamQuestionCount ?? 0) ||
-            (b.militaryAocpQuestionCount ?? b.questionCount) -
-              (a.militaryAocpQuestionCount ?? a.questionCount)
+            b.lastExamQuestionCount - a.lastExamQuestionCount ||
+            b.totalQuestionCount - a.totalQuestionCount
         )
         .slice(0, 6),
-    [radarScopedItems]
+    [radarScopedTopics]
   );
 
-  // Bloco 2 do Radar: Maior Chance de Cair com base SOMENTE em Provas Militares da AOCP
-  const topMilitaryChance = useMemo(() => {
-    const rank: Record<IncidenceLevel, number> = {
-      alta: 3,
-      media: 2,
-      baixa: 1,
-      sem_historico: 0,
-    };
-    return [...radarScopedItems]
-      .sort((a, b) => {
-        const lvlA = a.militaryAocpChanceLevel ?? a.incidenceLevel;
-        const lvlB = b.militaryAocpChanceLevel ?? b.incidenceLevel;
-        if (rank[lvlB] !== rank[lvlA]) return rank[lvlB] - rank[lvlA];
-        const rateA = (a.militaryAocpExamsPresent ?? 0) / Math.max(1, a.militaryAocpExamsTotal ?? 6);
-        const rateB = (b.militaryAocpExamsPresent ?? 0) / Math.max(1, b.militaryAocpExamsTotal ?? 6);
-        if (rateB !== rateA) return rateB - rateA;
-        return (b.militaryAocpQuestionCount ?? b.questionCount) - (a.militaryAocpQuestionCount ?? a.questionCount);
-      })
-      .slice(0, 6);
-  }, [radarScopedItems]);
-
-  const tierSummary = useMemo(() => {
-    const getLvl = (c: QuestionClassification) =>
-      militaryAocpOnly ? c.militaryAocpChanceLevel ?? c.incidenceLevel : c.incidenceLevel;
-    return {
-      alta: items.filter((c) => getLvl(c) === "alta").length,
-      media: items.filter((c) => getLvl(c) === "media").length,
-      baixa: items.filter((c) => getLvl(c) === "baixa").length,
-      verified: items.filter((c) => c.manuallyVerified).length,
-      total: items.length,
-    };
-  }, [items, militaryAocpOnly]);
-
-  const filtered = useMemo(
+  const topHistorical = useMemo(
     () =>
-      items.filter((c) => {
-        const effLevel = militaryAocpOnly
-          ? c.militaryAocpChanceLevel ?? c.incidenceLevel
-          : c.incidenceLevel;
-        if (levelFilter !== "all" && effLevel !== levelFilter) return false;
-        if (subjectFilter !== "all" && c.subjectId !== subjectFilter) return false;
-        return true;
-      }),
-    [items, levelFilter, subjectFilter, militaryAocpOnly]
+      radar.hasSufficientHistory
+        ? [...radarScopedTopics]
+            .sort(
+              (a, b) =>
+                b.examPresencePercent - a.examPresencePercent ||
+                b.totalQuestionCount - a.totalQuestionCount
+            )
+            .slice(0, 6)
+        : [],
+    [radar.hasSufficientHistory, radarScopedTopics]
+  );
+
+  const filteredTableTopics = useMemo(
+    () =>
+      radarScopedTopics.filter((t) =>
+        levelFilter === "all" ? true : t.effectiveLevel === levelFilter
+      ),
+    [radarScopedTopics, levelFilter]
   );
 
   const chartData = useMemo(
     () =>
-      filtered.slice(0, 10).map((c) => {
-        const subj = db.subjects.find((s) => s.id === c.subjectId);
-        return {
-          name: c.topicName.length > 26 ? `${c.topicName.slice(0, 26)}…` : c.topicName,
-          count: militaryAocpOnly ? c.militaryAocpQuestionCount ?? c.questionCount : c.questionCount,
-          lastExam: c.lastExamQuestionCount ?? 0,
-          color: subj?.color ?? "#1D4ED8",
-        };
-      }),
-    [filtered, db.subjects, militaryAocpOnly]
-  );
-
-  const addSubjectCanonId = db.subjects.find((s) => s.id === newSubjectId)?.canonicalSubjectId;
-  const addTopicOptions = useMemo(
-    () => db.canonicalTopics.filter((t) => t.canonicalSubjectId === addSubjectCanonId),
-    [db.canonicalTopics, addSubjectCanonId]
+      filteredTableTopics.slice(0, 10).map((t) => ({
+        name: t.topicName.length > 28 ? `${t.topicName.slice(0, 28)}…` : t.topicName,
+        total: t.totalQuestionCount,
+        lastExam: t.lastExamQuestionCount,
+        color: t.subjectColor,
+      })),
+    [filteredTableTopics]
   );
 
   function notify(msg: string) {
     setToast(msg);
-    setTimeout(() => setToast(""), 4500);
+    setTimeout(() => setToast(""), 5000);
   }
 
-  function handleQuickValidate(item: QuestionClassification, level?: IncidenceLevel) {
-    const nextLevel = level ?? item.militaryAocpChanceLevel ?? item.incidenceLevel;
-    updateClassification(item.id, {
-      incidenceLevel: nextLevel,
-      militaryAocpChanceLevel: nextLevel,
-      manuallyVerified: true,
+  function openValidationModal(row: RadarTopicRow, presetLevel?: IncidenceLevel) {
+    setValidatingRow(row);
+    setValLevel(presetLevel ?? (row.effectiveLevel === "sem_historico" ? "media" : row.effectiveLevel));
+    setValJustification(
+      row.validationHistory[0]?.justification ??
+        `Validação baseada em ${row.examsPresent} de ${row.examsTotal} prova(s) oficial(is) (${row.examPresencePercent}%).`
+    );
+    setValEvidenceExams(row.examsPresentList);
+  }
+
+  function handleSaveValidation(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validatingRow) return;
+    const validationContestKey = radar.isCombinedAnalysis
+      ? "combined-radar"
+      : selectedContestId;
+    saveRadarValidation({
+      contestId: validationContestKey,
+      area: radar.areasIncluded[0] ?? selectedContestObj.area,
+      subjectId: validatingRow.subjectId,
+      canonicalTopicId: validatingRow.canonicalTopicId,
+      topicName: validatingRow.topicName,
+      subtopicName: validatingRow.subtopicSummary,
+      previousLevel: validatingRow.effectiveLevel,
+      currentLevel: valLevel,
+      justification: valJustification,
+      evidenceExams: valEvidenceExams,
+      questionCount: validatingRow.totalQuestionCount,
+      lastExamQuestionCount: validatingRow.lastExamQuestionCount,
+      examsPresent: validatingRow.examsPresent,
+      examsTotal: validatingRow.examsTotal,
     });
     notify(
-      `Taxa "${LEVEL_META[nextLevel].shortLabel}" validada para "${item.topicName}"!`
+      `Validação registrada para "${validatingRow.topicName}" (${LEVEL_META[valLevel].shortLabel}) com histórico de auditoria.`
     );
+    setValidatingRow(null);
   }
 
-  function handleSaveEdit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!editing) return;
-    const effLevel = editing.militaryAocpChanceLevel ?? editing.incidenceLevel;
-    updateClassification(editing.id, {
-      subjectId: editing.subjectId,
-      topicName: editing.topicName,
-      subtopicName: editing.subtopicName,
-      incidenceLevel: effLevel,
-      militaryAocpChanceLevel: effLevel,
-      questionCount: editing.militaryAocpQuestionCount ?? editing.questionCount,
-      lastExamQuestionCount: editing.lastExamQuestionCount ?? 0,
-      militaryAocpExamsPresent: editing.militaryAocpExamsPresent ?? 1,
-      militaryAocpExamsTotal: editing.militaryAocpExamsTotal ?? 6,
-      militaryAocpQuestionCount: editing.militaryAocpQuestionCount ?? editing.questionCount,
-      manuallyVerified: true,
-    });
-    setEditing(null);
-    notify("Classificação e taxa de incidência atualizadas e validadas!");
-  }
-
-  function handleCreateClassification(e: React.FormEvent) {
-    e.preventDefault();
-    if (!newSubjectId || !newTopicName.trim()) return;
-    addClassification({
-      subjectId: newSubjectId,
-      canonicalTopicId: newCanonicalTopicId || undefined,
-      topicName: newTopicName.trim(),
-      subtopicName: newSubtopicName.trim() || "Subassunto principal do edital",
-      incidenceLevel: newLevel,
-      lastExamQuestionCount: Math.max(0, Number(newLastExamCount) || 0),
-      militaryAocpExamsPresent: Math.min(6, Math.max(0, Number(newMilPresent) || 0)),
-      militaryAocpExamsTotal: 6,
-      militaryAocpQuestionCount: Math.max(0, Number(newMilQuestions) || 0),
-      inCurrentEdital: true,
-    });
-    setShowAddModal(false);
-    setNewTopicName("");
-    setNewSubtopicName("");
-    setNewCanonicalTopicId("");
-    notify("Novo assunto adicionado e validado na matriz de incidência militar AOCP!");
+  function buildQuestionBankHref(topicName?: string) {
+    const params = new URLSearchParams();
+    if (radar.areasIncluded.length > 0) {
+      params.set("areas", radar.areasIncluded.join(","));
+    } else if (selectedContestObj.area) {
+      params.set("areas", selectedContestObj.area);
+    }
+    if (!radar.isCombinedAnalysis && radar.analyzedExams.length > 0) {
+      const origins = Array.from(new Set(radar.analyzedExams.map((e) => e.originContestName)));
+      params.set("origins", origins.join(","));
+    } else if (radar.isCombinedAnalysis && scope.boardIds?.length) {
+      params.set("boards", scope.boardIds.join(","));
+    }
+    if (topicName) params.set("topic", topicName);
+    return `/questoes?${params.toString()}`;
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-            RF13 · Radar Focado em Provas Militares (Banca Instituto AOCP)
-          </span>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
-            Incidência por Disciplina — Última Prova & Provas Militares AOCP
+      {/* Header dinâmico — 100% acompanhando o concurso ou análise combinada ativa */}
+      <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+              RF13 · Radar Multiconcursos (Provas Oficiais Verificadas)
+            </span>
+            {radar.isCombinedAnalysis && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-100 dark:bg-indigo-950/70 border border-indigo-300 dark:border-indigo-700 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-indigo-800 dark:text-indigo-200">
+                <Layers className="h-3 w-3" />
+                Análise Combinada
+              </span>
+            )}
+          </div>
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+            {radar.scopeTitle}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Visualize o que mais caiu na última prova da {activeContest.shortName} (2024) e os
-            assuntos com maior chance histórica considerando{" "}
-            <strong>exclusivamente provas militares da banca Instituto AOCP</strong>, com validação
-            manual das taxas Alta, Média e Pouca.
+          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-3xl">
+            {radar.scopeSubtitle}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => setMilitaryAocpOnly((v) => !v)}
-            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-              militaryAocpOnly
-                ? "bg-[#0F294A] text-amber-300 shadow-xs"
+            onClick={() => {
+              setRadarMode("contest");
+              setRadarSubjectId("all");
+              setLevelFilter("all");
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+              radarMode === "contest"
+                ? "bg-[#0F294A] text-white shadow-xs"
                 : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
             }`}
           >
-            <Shield className="h-4 w-4" />
-            {militaryAocpOnly
-              ? "Foco Ativo: Somente Provas Militares AOCP"
-              : "Exibindo todas as provas/bancas"}
+            <Shield className="h-3.5 w-3.5" />
+            Radar por Concurso
           </button>
           <button
             type="button"
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-800 cursor-pointer"
+            onClick={() => {
+              setRadarMode("combined");
+              setRadarSubjectId("all");
+              setLevelFilter("all");
+            }}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+              radarMode === "combined"
+                ? "bg-indigo-700 text-white shadow-xs"
+                : "bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200"
+            }`}
           >
-            <Plus className="h-4 w-4" />
-            Classificar assunto
+            <Layers className="h-3.5 w-3.5" />
+            Análise Combinada
           </button>
         </div>
       </div>
+
+      {/* Seletor de Concurso Individual OU Configuração da Análise Combinada */}
+      {radarMode === "contest" ? (
+        <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+              Selecione o concurso para análise individual (isolamento estrito — sem reutilizar dados de outros concursos):
+            </span>
+            <span className="text-[11px] font-semibold text-slate-500">
+              Área ativa: <strong>{EXAM_AREA_LABELS[selectedContestObj.area]}</strong>
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {db.contests.map((c) => {
+              const active = selectedContestId === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedContestId(c.id);
+                    setActiveContest(c.id);
+                    setRadarSubjectId("all");
+                    setLevelFilter("all");
+                  }}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-bold transition border cursor-pointer ${
+                    active
+                      ? "bg-[#0F294A] text-amber-300 border-[#0F294A] shadow-xs"
+                      : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-400"
+                  }`}
+                >
+                  {c.shortName}
+                  <span className="ml-1.5 text-[10px] opacity-75">
+                    ({EXAM_AREA_LABELS[c.area]})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        <section className="rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 p-4 sm:p-5 border border-indigo-200 dark:border-indigo-800 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-indigo-950 dark:text-indigo-200">
+              <Layers className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              MODO ANÁLISE COMBINADA (Comparativo Explícito entre Múltiplas Provas Reais)
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: "mil_aocp", label: "Provas Militares AOCP (6 provas)" },
+                  { id: "mil_all", label: "Todas as Provas Militares (10 provas)" },
+                  { id: "custom", label: "Combinar manualmente" },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setCombinedPreset(p.id);
+                    setRadarSubjectId("all");
+                    setLevelFilter("all");
+                  }}
+                  className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                    combinedPreset === p.id
+                      ? "bg-indigo-700 text-white"
+                      : "bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {combinedPreset === "custom" && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-indigo-200/70 dark:border-indigo-800">
+              {/* Áreas */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                  Áreas (isoladas por padrão)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(["policia_militar", "policia_civil", "policia_penal", "oab"] as const).map(
+                    (area) => {
+                      const on = combinedAreas.includes(area);
+                      return (
+                        <button
+                          key={area}
+                          type="button"
+                          onClick={() => {
+                            setCombinedAreas((prev) =>
+                              prev.includes(area) ? prev.filter((x) => x !== area) : [...prev, area]
+                            );
+                            setCombinedExamIds([]);
+                          }}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                            on
+                              ? "bg-indigo-700 text-white border-indigo-700"
+                              : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700"
+                          }`}
+                        >
+                          {EXAM_AREA_LABELS[area]}
+                        </button>
+                      );
+                    }
+                  )}
+                </div>
+              </div>
+
+              {/* Bancas */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                  Bancas
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {db.examBoards
+                    .filter((b) => db.exams.some((e) => e.examBoardId === b.id))
+                    .map((b) => {
+                      const on = combinedBoardIds.includes(b.id);
+                      return (
+                        <button
+                          key={b.id}
+                          type="button"
+                          onClick={() => {
+                            setCombinedBoardIds((prev) =>
+                              prev.includes(b.id) ? prev.filter((x) => x !== b.id) : [...prev, b.id]
+                            );
+                            setCombinedExamIds([]);
+                          }}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                            on
+                              ? "bg-indigo-700 text-white border-indigo-700"
+                              : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700"
+                          }`}
+                        >
+                          {b.shortName}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+
+              {/* Período */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                  Período (Anos)
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    placeholder="De (ex: 2018)"
+                    value={yearFrom}
+                    onChange={(e) => setYearFrom(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Até (ex: 2026)"
+                    value={yearTo}
+                    onChange={(e) => setYearTo(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Provas específicas */}
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                  Provas específicas ({combinedExamIds.length || "todas elegíveis"})
+                </div>
+                <div className="max-h-24 overflow-y-auto space-y-1 pr-1">
+                  {customExamOptions.map((ex) => (
+                    <label
+                      key={ex.id}
+                      className="flex items-center gap-1.5 text-[11px] text-slate-700 dark:text-slate-200 cursor-pointer"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={combinedExamIds.includes(ex.id)}
+                        onChange={() =>
+                          setCombinedExamIds((prev) =>
+                            prev.includes(ex.id)
+                              ? prev.filter((id) => id !== ex.id)
+                              : [...prev, ex.id]
+                          )
+                        }
+                        className="rounded border-slate-300"
+                      />
+                      <span className="truncate">{ex.title}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {toast && (
         <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-4 py-3 text-xs font-semibold text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
@@ -312,275 +550,407 @@ export default function IncidenciaPage() {
         </div>
       )}
 
-      {/* Faixa de KPIs de Validação de Taxas (Alta / Média / Pouca) */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="rounded-2xl bg-rose-50/80 dark:bg-rose-950/30 p-4 border border-rose-200/80 dark:border-rose-900">
-          <div className="text-xs font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
-            <Flame className="h-3.5 w-3.5" /> Alta Chance / Incidência
-          </div>
-          <div className="text-2xl font-extrabold text-rose-700 dark:text-rose-300 mt-1 tabular-nums">
-            {tierSummary.alta} assuntos
-          </div>
-          <div className="text-[11px] text-rose-700/80 dark:text-rose-400 mt-0.5">
-            Prioridade máxima (presentes em 5–6/6 militares AOCP)
+      {/* Aviso explícito quando NÃO há provas suficientes para cálculo histórico (Parte 1 — Seção 2) */}
+      {!radar.hasSufficientHistory && (
+        <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-300 dark:border-amber-700 p-4 sm:p-5 flex items-start gap-3">
+          <AlertTriangle className="h-5 w-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="space-y-1 text-xs text-amber-950 dark:text-amber-100">
+            <div className="text-sm font-extrabold">
+              {radar.insufficientHistoryMessage}
+            </div>
+            <p className="leading-relaxed">
+              Este concurso possui atualmente{" "}
+              <strong>{radar.totalExamsAnalyzed} prova(s) oficial(is)</strong> cadastrada(s) no
+              banco ({radar.totalValidQuestions} questões válidas verificadas). Para respeitar o
+              rigor estatístico, o Radar <strong>não inventa</strong> classificações Alta, Média ou
+              Pouca nem reutiliza dados de outros concursos. Abaixo estão exibidos exclusivamente os
+              assuntos efetivamente cobrados na última prova oficial conhecida. Importe mais provas
+              anteriores deste concurso em{" "}
+              <Link href="/admin-provas" className="font-bold underline">
+                Provas & Gabaritos
+              </Link>{" "}
+              para habilitar o cálculo histórico proporcional.
+            </p>
           </div>
         </div>
+      )}
+
+      {/* Faixa de KPIs dinâmicos */}
+      <section className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <div className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800">
+          <div className="text-xs font-bold text-slate-600 dark:text-slate-300">
+            Provas Analisadas
+          </div>
+          <div className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
+            {radar.totalExamsAnalyzed}
+          </div>
+          <div className="text-[11px] text-slate-500 mt-0.5">
+            {radar.totalValidQuestions} questões válidas · {radar.totalAnnulledExcluded} anuladas excluídas
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-rose-50/80 dark:bg-rose-950/30 p-4 border border-rose-200/80 dark:border-rose-900">
+          <div className="text-xs font-bold text-rose-800 dark:text-rose-300 flex items-center gap-1.5">
+            <Flame className="h-3.5 w-3.5" /> Alta Incidência
+          </div>
+          <div className="text-2xl font-extrabold text-rose-700 dark:text-rose-300 mt-1 tabular-nums">
+            {radar.tierCounts.alta} assuntos
+          </div>
+          <div className="text-[11px] text-rose-700/80 dark:text-rose-400 mt-0.5">
+            {radar.hasSufficientHistory
+              ? `> 66,7% das ${radar.totalExamsAnalyzed} provas`
+              : "Aguardando >= 2 provas"}
+          </div>
+        </div>
+
         <div className="rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 p-4 border border-amber-200/80 dark:border-amber-900">
           <div className="text-xs font-bold text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
             <Target className="h-3.5 w-3.5" /> Média Incidência
           </div>
           <div className="text-2xl font-extrabold text-amber-700 dark:text-amber-300 mt-1 tabular-nums">
-            {tierSummary.media} assuntos
+            {radar.tierCounts.media} assuntos
           </div>
           <div className="text-[11px] text-amber-800/80 dark:text-amber-400 mt-0.5">
-            Cobrança recorrente (3–4/6 provas militares AOCP)
+            {radar.hasSufficientHistory
+              ? `40% a 66,7% das ${radar.totalExamsAnalyzed} provas`
+              : "Aguardando >= 2 provas"}
           </div>
         </div>
+
         <div className="rounded-2xl bg-blue-50/80 dark:bg-blue-950/30 p-4 border border-blue-200/80 dark:border-blue-900">
           <div className="text-xs font-bold text-blue-900 dark:text-blue-300">
-            Pouca / Baixa Incidência
+            Pouca Incidência
           </div>
           <div className="text-2xl font-extrabold text-blue-700 dark:text-blue-300 mt-1 tabular-nums">
-            {tierSummary.baixa} assuntos
+            {radar.tierCounts.baixa} assuntos
           </div>
           <div className="text-[11px] text-blue-800/80 dark:text-blue-400 mt-0.5">
-            Cobrança pontual (1–2/6 provas militares AOCP)
+            {radar.hasSufficientHistory
+              ? `< 40% das ${radar.totalExamsAnalyzed} provas`
+              : `${radar.tierCounts.sem_historico} sem histórico`}
           </div>
         </div>
+
         <div className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800">
           <div className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-            <Award className="h-3.5 w-3.5 text-emerald-600" /> Taxas Validadas por Você
+            <Award className="h-3.5 w-3.5 text-emerald-600" /> Validações Manuais
           </div>
           <div className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
-            {tierSummary.verified}/{tierSummary.total}
+            {radar.tierCounts.verified}/{radar.tierCounts.total}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            Base: 6 provas militares da banca Instituto AOCP
+            Com registro de justificativa e evidências
           </div>
         </div>
       </section>
 
-      {/* RADAR FOCADO POR DISCIPLINA: ÚLTIMA PROVA PMPE 2024 + PROVAS MILITARES AOCP */}
+      {/* PAINEL PRINCIPAL DO RADAR: ÚLTIMA PROVA CONHECIDA + HISTÓRICO PROPORCIONAL */}
       <section className="rounded-2xl bg-gradient-to-br from-[#0F294A] via-[#13335C] to-[#1A4375] p-5 sm:p-6 text-white shadow-md space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/30 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
-              <Shield className="h-3.5 w-3.5" />
-              Radar Focado — Somente Provas Militares Instituto AOCP
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/30 px-2.5 py-0.5 text-[11px] font-bold text-amber-200">
+                <Shield className="h-3.5 w-3.5" />
+                {radar.isCombinedAnalysis
+                  ? `Análise Combinada · ${radar.areasIncluded.map((a) => EXAM_AREA_LABELS[a]).join(" + ")}`
+                  : `${selectedContestObj.shortName} · ${EXAM_AREA_LABELS[selectedContestObj.area]}`}
+              </span>
+              {radar.latestExam && (
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-blue-100">
+                  Última prova: {radar.latestExam.title} ({radar.latestExam.boardName} · {radar.latestExam.year})
+                </span>
+              )}
             </div>
-            <h2 className="text-lg sm:text-xl font-extrabold mt-1.5">
-              O que mais caiu na Última Prova (PMPE Oficial 2024) e Maior Chance de Cair
+            <h2 className="text-lg sm:text-xl font-extrabold">
+              {radar.latestExam
+                ? `Assuntos cobrados em ${radar.latestExam.title} e Histórico Real (${radar.totalExamsAnalyzed} prova${radar.totalExamsAnalyzed === 1 ? "" : "s"})`
+                : `Nenhuma prova oficial disponível para ${selectedContestObj.shortName}`}
             </h2>
-            <p className="text-xs text-blue-100/85 mt-0.5">
-              Selecione uma disciplina abaixo para enxergar exatamente os tópicos mais cobrados na
-              última prova e os campeões de cobrança em provas militares AOCP ({MILITARY_AOCP_EXAMS_REFERENCE.join(" · ")}).
+            <p className="text-xs text-blue-100/85">
+              Bancas analisadas: <strong>{radar.boardsIncluded.join(", ") || "—"}</strong> ·{" "}
+              <button
+                type="button"
+                onClick={() => setShowSources((v) => !v)}
+                className="underline font-bold text-amber-200 hover:text-amber-100 cursor-pointer"
+              >
+                {showSources ? "Ocultar fontes oficiais" : `Ver ${radar.analyzedExams.length} documento(s) oficial(is) de origem`}
+              </button>
             </p>
           </div>
+
           <Link
-            href="/questoes?mode=aocp_military"
+            href={buildQuestionBankHref()}
             className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F294A] hover:bg-amber-300 transition shrink-0 self-start"
           >
             <BookOpenCheck className="h-4 w-4" />
-            Praticar Provas Militares AOCP
+            Praticar Questões deste Recorte
           </Link>
         </div>
 
-        {/* Filtro de Disciplina do Radar */}
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setRadarSubjectId("all")}
-            className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
-              radarSubjectId === "all"
-                ? "bg-amber-400 text-[#0F294A]"
-                : "bg-white/10 text-blue-100 hover:bg-white/20"
-            }`}
-          >
-            Todas as disciplinas
-          </button>
-          {radarSubjects.map((s) => (
+        {/* Painel expansível de Fontes e Documentos Oficiais (Parte 1 — Seção 2.9) */}
+        {showSources && (
+          <div className="rounded-xl bg-slate-950/40 border border-white/15 p-4 space-y-2.5">
+            <div className="text-xs font-bold text-amber-200 flex items-center gap-1.5">
+              <FileText className="h-4 w-4" />
+              Documentos Oficiais e Gabaritos Definitivos Utilizados neste Cálculo
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {radar.analyzedExams.map((doc) => (
+                <div
+                  key={doc.examId}
+                  className="rounded-xl bg-white/10 border border-white/10 p-3 text-xs space-y-1"
+                >
+                  <div className="font-bold text-white flex items-center justify-between gap-2">
+                    <span>{doc.title}</span>
+                    <span className="text-[10px] font-bold text-amber-200 shrink-0">
+                      {doc.verifiedQuestionsCount} válidas
+                      {doc.annulledQuestionsCount > 0 ? ` · ${doc.annulledQuestionsCount} anul.` : ""}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-blue-100/85">
+                    Banca: <strong>{doc.boardName}</strong> · Cargo: {doc.positionName} · Ano:{" "}
+                    {doc.year} {doc.bookletType ? `· ${doc.bookletType}` : ""}
+                  </div>
+                  <div className="text-[11px] text-blue-200/80">{doc.sourceName}</div>
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    {doc.sourceUrl && (
+                      <a
+                        href={doc.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-300 hover:underline"
+                      >
+                        Fonte oficial <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    {doc.definitiveKeyUrl && (
+                      <a
+                        href={doc.definitiveKeyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 hover:underline"
+                      >
+                        Gabarito definitivo <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Filtro por Disciplina do Radar */}
+        {radar.subjectsSummary.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
             <button
-              key={s.id}
               type="button"
-              onClick={() => setRadarSubjectId(s.id)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
-                radarSubjectId === s.id
-                  ? "bg-amber-400 text-[#0F294A] font-bold"
+              onClick={() => setRadarSubjectId("all")}
+              className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                radarSubjectId === "all"
+                  ? "bg-amber-400 text-[#0F294A]"
                   : "bg-white/10 text-blue-100 hover:bg-white/20"
               }`}
             >
-              {s.shortName}
+              Todas as disciplinas ({radar.topics.length} assuntos)
             </button>
-          ))}
-        </div>
+            {radar.subjectsSummary.map((s) => (
+              <button
+                key={s.canonicalSubjectId}
+                type="button"
+                onClick={() => setRadarSubjectId(s.canonicalSubjectId)}
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                  radarSubjectId === s.canonicalSubjectId
+                    ? "bg-amber-400 text-[#0F294A] font-bold"
+                    : "bg-white/10 text-blue-100 hover:bg-white/20"
+                }`}
+              >
+                {s.shortName} ({s.totalQuestions}q)
+              </button>
+            ))}
+          </div>
+        )}
 
-        {/* Dois Painéis Lado a Lado */}
+        {/* Dois Painéis Lado a Lado: Última Prova do Concurso vs Recorrência Histórica */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Painel 1: Última Prova PMPE Oficial 2024 */}
+          {/* Painel 1: Última prova conhecida do escopo selecionado */}
           <div className="rounded-2xl bg-white/10 border border-white/15 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-amber-200 flex items-center gap-1.5">
                 <Flame className="h-4 w-4 text-amber-300" />
-                Mais cobrados na Última Prova (PMPE Oficial 2024)
+                {radar.latestExam
+                  ? `Última Prova: ${radar.latestExam.title}`
+                  : "Última Prova Conhecida"}
               </h3>
-              <span className="text-[10px] font-bold uppercase text-blue-200">Banca AOCP</span>
+              {radar.latestExam && (
+                <span className="text-[10px] font-bold uppercase text-blue-200">
+                  {radar.latestExam.boardName} · {radar.latestExam.year}
+                </span>
+              )}
             </div>
+
             {topLastExam.length === 0 ? (
               <p className="text-xs text-blue-200 py-4">
-                Nenhum dado da última prova cadastrado para esta disciplina.
+                Nenhuma questão cobrada na última prova para o filtro selecionado.
               </p>
             ) : (
               <div className="space-y-2">
-                {topLastExam.map((item) => {
-                  const subj = db.subjects.find((s) => s.id === item.subjectId);
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-xl bg-slate-950/35 border border-white/10 px-3 py-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                          {subj?.shortName}
-                        </div>
-                        <div className="text-xs font-bold text-white truncate">
-                          {item.topicName}
-                        </div>
-                        <div className="text-[11px] text-blue-200/80 truncate">
-                          {item.subtopicName}
-                        </div>
+                {topLastExam.map((item) => (
+                  <div
+                    key={item.key}
+                    className="rounded-xl bg-slate-950/35 border border-white/10 px-3 py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                        {item.subjectShortName}
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="rounded-lg bg-amber-400/20 border border-amber-300/30 px-2 py-1 text-xs font-extrabold text-amber-200 tabular-nums">
-                          {item.lastExamQuestionCount} q
-                        </span>
-                        {item.canonicalTopicId && (
-                          <Link
-                            href={`/questoes?mode=aocp_military&topic=${item.canonicalTopicId}`}
-                            className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/25"
-                          >
-                            Treinar
-                          </Link>
-                        )}
+                      <div className="text-xs font-bold text-white truncate">
+                        {item.topicName}
+                      </div>
+                      <div className="text-[11px] text-blue-200/80 truncate">
+                        {item.subtopicSummary}
                       </div>
                     </div>
-                  );
-                })}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="rounded-lg bg-amber-400/20 border border-amber-300/30 px-2 py-1 text-xs font-extrabold text-amber-200 tabular-nums">
+                        {item.lastExamQuestionCount} q
+                      </span>
+                      <Link
+                        href={buildQuestionBankHref(item.topicName)}
+                        className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/25"
+                      >
+                        Treinar
+                      </Link>
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
 
-          {/* Painel 2: Maior Chance Histórica nas Provas Militares AOCP */}
+          {/* Painel 2: Recorrência Histórica Proporcional */}
           <div className="rounded-2xl bg-white/10 border border-white/15 p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold text-emerald-200 flex items-center gap-1.5">
                 <Target className="h-4 w-4 text-emerald-300" />
-                Maior Chance de Cair (Somente Provas Militares AOCP)
+                Mais Recorrentes no Histórico
               </h3>
-              <span className="text-[10px] font-bold uppercase text-blue-200">6 provas militares</span>
+              <span className="text-[10px] font-bold uppercase text-blue-200">
+                Base: {radar.totalExamsAnalyzed} prova(s)
+              </span>
             </div>
-            {topMilitaryChance.length === 0 ? (
+
+            {!radar.hasSufficientHistory ? (
+              <div className="rounded-xl bg-slate-950/35 border border-amber-400/30 p-4 text-xs text-amber-100 space-y-1.5">
+                <div className="font-bold text-amber-300">
+                  {radar.insufficientHistoryMessage}
+                </div>
+                <p className="text-blue-100/85">
+                  É necessário possuir ao menos 2 provas oficiais reais no escopo para calcular
+                  frequência proporcional (Alta / Média / Pouca) sem distorção.
+                </p>
+              </div>
+            ) : topHistorical.length === 0 ? (
               <p className="text-xs text-blue-200 py-4">
-                Nenhum registro militar AOCP encontrado para esta disciplina.
+                Nenhum assunto classificado para esta disciplina.
               </p>
             ) : (
               <div className="space-y-2">
-                {topMilitaryChance.map((item) => {
-                  const subj = db.subjects.find((s) => s.id === item.subjectId);
-                  const lvl = item.militaryAocpChanceLevel ?? item.incidenceLevel;
-                  const present = item.militaryAocpExamsPresent ?? item.examsAnalyzed;
-                  const total = item.militaryAocpExamsTotal ?? 6;
-                  const pct = Math.round((present / Math.max(1, total)) * 100);
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-xl bg-slate-950/35 border border-white/10 px-3 py-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
-                            {subj?.shortName}
-                          </span>
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase ${
-                              lvl === "alta"
-                                ? "bg-rose-500 text-white"
-                                : lvl === "media"
-                                ? "bg-amber-400 text-[#0F294A]"
-                                : "bg-blue-500 text-white"
-                            }`}
-                          >
-                            {LEVEL_META[lvl].shortLabel}
-                          </span>
-                        </div>
-                        <div className="text-xs font-bold text-white truncate mt-0.5">
-                          {item.topicName}
-                        </div>
-                        <div className="text-[11px] text-blue-200/80">
-                          Presente em <strong>{present}/{total}</strong> provas militares AOCP ({pct}%) ·{" "}
-                          {item.militaryAocpQuestionCount ?? item.questionCount} questões
-                        </div>
+                {topHistorical.map((item) => (
+                  <div
+                    key={item.key}
+                    className="rounded-xl bg-slate-950/35 border border-white/10 px-3 py-2.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+                          {item.subjectShortName}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase ${
+                            item.effectiveLevel === "alta"
+                              ? "bg-rose-500 text-white"
+                              : item.effectiveLevel === "media"
+                              ? "bg-amber-400 text-[#0F294A]"
+                              : "bg-blue-500 text-white"
+                          }`}
+                        >
+                          {LEVEL_META[item.effectiveLevel].shortLabel}
+                        </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleQuickValidate(item)}
-                        title="Confirmar validação desta taxa"
-                        className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                          item.manuallyVerified
-                            ? "bg-emerald-500/25 border border-emerald-300/40 text-emerald-200"
-                            : "bg-white text-[#0F294A] hover:bg-amber-200"
-                        }`}
-                      >
-                        {item.manuallyVerified ? "✓ Validada" : "Validar"}
-                      </button>
+                      <div className="text-xs font-bold text-white truncate mt-0.5">
+                        {item.topicName}
+                      </div>
+                      <div className="text-[11px] text-blue-200/85">
+                        <strong>
+                          {item.examsPresent} de {item.examsTotal} provas ({item.examPresencePercent}%)
+                        </strong>{" "}
+                        · {item.totalQuestionCount} questão(ões) válida(s)
+                      </div>
                     </div>
-                  );
-                })}
+                    <button
+                      type="button"
+                      onClick={() => openValidationModal(item)}
+                      className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                        item.manuallyVerified
+                          ? "bg-emerald-500/25 border border-emerald-300/40 text-emerald-200"
+                          : "bg-white text-[#0F294A] hover:bg-amber-200"
+                      }`}
+                    >
+                      {item.manuallyVerified ? "✓ Validada" : "Validar"}
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </div>
         </div>
       </section>
 
-      {/* Aviso Metodológico Obrigatório (RF13) */}
+      {/* Nota Metodológica Obrigatória (RF13) */}
       <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/90 dark:border-amber-800 p-4 flex items-start gap-3">
         <AlertTriangle className="h-5 w-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
         <div className="text-xs text-amber-950 dark:text-amber-200 leading-relaxed">
-          <strong>Nota metodológica importante (RF13):</strong> A classificação em{" "}
-          <strong>Alta</strong>, <strong>Média</strong> ou <strong>Pouca</strong> incidência
-          reflete o histórico observado em provas militares da banca Instituto AOCP (excluindo
-          concursos civis/tribunais quando o foco militar está ativo) e{" "}
-          <strong>não constitui garantia de cobrança futura</strong>. Você pode validar ou corrigir
-          manualmente a taxa de qualquer assunto a qualquer momento.
+          <strong>Nota metodológica obrigatória (RF13):</strong> A incidência histórica é calculada
+          proporcionalmente sobre as provas oficiais reais do escopo selecionado (exibindo sempre o
+          numerador e o denominador: <em>X de Y provas = Z%</em>).{" "}
+          <strong>Frequência histórica não representa garantia de cobrança futura.</strong> Toda
+          classificação automática pode ser revisada e validada manualmente com registro de
+          justificativa e evidências.
         </div>
       </div>
 
-      {/* Gráfico Top Assuntos */}
+      {/* Gráfico Top Assuntos do Escopo Atual */}
       {chartData.length > 0 && (
         <section className="rounded-2xl bg-white dark:bg-slate-900 p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-blue-700 dark:text-blue-400" />
-                Ranking de Incidência — Provas Militares AOCP vs Última Prova
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Total de questões registradas nas provas militares da banca AOCP (cores fixas por disciplina)
-              </p>
-            </div>
+          <div className="mb-4">
+            <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-blue-700 dark:text-blue-400" />
+              Distribuição Real de Questões por Assunto — {radar.scopeTitle}
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Calculado exclusivamente a partir de {radar.totalValidQuestions} questões oficiais válidas e deduplicadas
+            </p>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 20, left: 10, bottom: 4 }}>
+              <BarChart
+                data={chartData}
+                layout="vertical"
+                margin={{ top: 4, right: 20, left: 10, bottom: 4 }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 11 }} />
-                <YAxis type="category" dataKey="name" width={185} tick={{ fontSize: 11 }} />
+                <XAxis type="number" tick={{ fontSize: 11 }} allowDecimals={false} />
+                <YAxis type="category" dataKey="name" width={190} tick={{ fontSize: 11 }} />
                 <Tooltip
                   formatter={(v, name) => [
-                    `${v} questões`,
-                    name === "lastExam" ? "Última prova PMPE 2024" : "Total Provas Militares AOCP",
+                    `${v} questão(ões)`,
+                    name === "lastExam"
+                      ? `Última prova (${radar.latestExam?.year ?? ""})`
+                      : "Total no recorte",
                   ]}
                 />
-                <Bar dataKey="count" radius={[0, 6, 6, 0]} barSize={16}>
+                <Bar dataKey="total" radius={[0, 6, 6, 0]} barSize={16}>
                   {chartData.map((item) => (
                     <Cell key={item.name} fill={item.color} />
                   ))}
@@ -591,17 +961,17 @@ export default function IncidenciaPage() {
         </section>
       )}
 
-      {/* Filtros da Tabela */}
+      {/* Filtros da Tabela Detalhada */}
       <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center gap-3">
         <select
-          value={subjectFilter}
-          onChange={(e) => setSubjectFilter(e.target.value)}
+          value={radarSubjectId}
+          onChange={(e) => setRadarSubjectId(e.target.value)}
           className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold"
         >
-          <option value="all">Todas as disciplinas ({activeSubjects.length})</option>
-          {activeSubjects.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
+          <option value="all">Todas as disciplinas ({radar.subjectsSummary.length})</option>
+          {radar.subjectsSummary.map((s) => (
+            <option key={s.canonicalSubjectId} value={s.canonicalSubjectId}>
+              {s.name} ({s.totalQuestions}q)
             </option>
           ))}
         </select>
@@ -610,10 +980,10 @@ export default function IncidenciaPage() {
           {(
             [
               { id: "all", label: "Todas as taxas" },
-              { id: "alta", label: "Alta incidência" },
-              { id: "media", label: "Média incidência" },
-              { id: "baixa", label: "Pouca / Baixa incidência" },
-              { id: "sem_historico", label: "Novo / Sem histórico" },
+              { id: "alta", label: "Alta" },
+              { id: "media", label: "Média" },
+              { id: "baixa", label: "Pouca" },
+              { id: "sem_historico", label: "Sem histórico" },
             ] as const
           ).map((f) => (
             <button
@@ -632,132 +1002,117 @@ export default function IncidenciaPage() {
         </div>
       </section>
 
-      {/* Tabela Completa de Validação por Incidência */}
+      {/* Tabela Completa de Incidência + Auditoria de Validação Manual */}
       <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs overflow-hidden">
-        {filtered.length === 0 ? (
+        {filteredTableTopics.length === 0 ? (
           <div className="p-8 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
             <Info className="h-6 w-6 text-slate-300" />
-            Nenhuma classificação encontrada para este filtro. Use &ldquo;Classificar assunto&rdquo; acima para incluir um novo assunto.
+            Nenhum assunto encontrado para este filtro no recorte atual.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-slate-500">
-                  <th className="py-3 px-4 font-semibold">Disciplina / Assunto & Subassunto</th>
-                  <th className="py-3 px-4 font-semibold">Última Prova PMPE (2024)</th>
-                  <th className="py-3 px-4 font-semibold">Provas Militares AOCP</th>
-                  <th className="py-3 px-4 font-semibold">Taxa (Alta / Média / Pouca)</th>
-                  <th className="py-3 px-4 font-semibold">Validação</th>
+                  <th className="py-3 px-4 font-semibold">Disciplina / Assunto</th>
+                  <th className="py-3 px-4 font-semibold">
+                    Última Prova ({radar.latestExam ? `${radar.latestExam.year}` : "—"})
+                  </th>
+                  <th className="py-3 px-4 font-semibold">Recorrência Real (Provas)</th>
+                  <th className="py-3 px-4 font-semibold">Classificação</th>
+                  <th className="py-3 px-4 font-semibold">Validação Manual</th>
                   <th className="py-3 px-4 font-semibold text-right">Ações</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filtered.map((item) => {
-                  const subj = db.subjects.find((s) => s.id === item.subjectId);
-                  const effLevel = militaryAocpOnly
-                    ? item.militaryAocpChanceLevel ?? item.incidenceLevel
-                    : item.incidenceLevel;
-                  const meta = LEVEL_META[effLevel];
-                  const present = item.militaryAocpExamsPresent ?? item.examsAnalyzed;
-                  const total = item.militaryAocpExamsTotal ?? 6;
-                  const pctMil = Math.round((present / Math.max(1, total)) * 100);
-
+                {filteredTableTopics.map((row) => {
+                  const meta = LEVEL_META[row.effectiveLevel];
+                  const lastAudit = row.validationHistory[0];
                   return (
-                    <tr key={item.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <tr
+                      key={row.key}
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                    >
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
                           <span
                             className="h-2.5 w-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: subj?.color ?? "#1D4ED8" }}
+                            style={{ backgroundColor: row.subjectColor }}
                           />
                           <span className="font-bold text-slate-900 dark:text-slate-100">
-                            {subj?.name ?? "Disciplina"}
+                            {row.subjectName}
                           </span>
                         </div>
                         <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
-                          {item.topicName}
+                          {row.topicName}
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {item.subtopicName}
+                          {row.subtopicSummary}
                         </div>
                       </td>
 
                       <td className="py-3.5 px-4 tabular-nums whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-2 py-0.5 font-extrabold text-amber-900 dark:text-amber-200">
-                          {item.lastExamQuestionCount ?? 0} questão(ões)
+                          {row.lastExamQuestionCount} q
                         </span>
                       </td>
 
                       <td className="py-3.5 px-4 tabular-nums whitespace-nowrap">
                         <div className="font-bold text-slate-900 dark:text-slate-100">
-                          {present}/{total} provas ({pctMil}%)
+                          {row.examsPresent} de {row.examsTotal} prova(s) ({row.examPresencePercent}%)
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {item.militaryAocpQuestionCount ?? item.questionCount} questões militares
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <div className="flex flex-col gap-1.5 items-start">
-                          <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${meta.badge}`}>
-                            {meta.label}
-                          </span>
-                          {/* Botões rápidos para validar diretamente Alta / Média / Pouca */}
-                          <div className="flex items-center gap-1">
-                            {(["alta", "media", "baixa"] as const).map((lvl) => (
-                              <button
-                                key={lvl}
-                                type="button"
-                                onClick={() => handleQuickValidate(item, lvl)}
-                                className={`rounded px-1.5 py-0.5 text-[9px] font-bold border transition cursor-pointer ${
-                                  effLevel === lvl
-                                    ? "bg-[#0F294A] text-white border-[#0F294A]"
-                                    : "border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-                                }`}
-                              >
-                                {LEVEL_META[lvl].shortLabel}
-                              </button>
-                            ))}
-                          </div>
+                          {row.totalQuestionCount} questão(ões) ({row.questionSharePercent}% do recorte)
                         </div>
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="flex flex-col gap-1 items-start">
-                          <ProvenanceTag provenance={item.provenance} />
-                          {item.manuallyVerified ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-                              <Check className="h-3 w-3" /> Validada pela usuária
+                          <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${meta.badge}`}>
+                            {meta.label}
+                          </span>
+                          {row.manuallyVerified && row.effectiveLevel !== row.computedLevel && (
+                            <span className="text-[10px] text-slate-500">
+                              Automática: {LEVEL_META[row.computedLevel].shortLabel}
                             </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleQuickValidate(item)}
-                              className="text-[10px] font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
-                            >
-                              Confirmar validação
-                            </button>
                           )}
                         </div>
                       </td>
 
+                      <td className="py-3.5 px-4">
+                        {row.manuallyVerified && lastAudit ? (
+                          <div className="space-y-0.5 text-[11px]">
+                            <div className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400">
+                              <Check className="h-3 w-3" /> {lastAudit.validatedBy}
+                            </div>
+                            <div className="text-[10px] text-slate-500">
+                              {formatBrDate(lastAudit.validatedAt)} ·{" "}
+                              {LEVEL_META[lastAudit.previousLevel].shortLabel} →{" "}
+                              <strong>{LEVEL_META[lastAudit.currentLevel].shortLabel}</strong>
+                            </div>
+                            <div className="text-[10px] text-slate-500 line-clamp-1 max-w-[200px]">
+                              {lastAudit.justification}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Cálculo automático</span>
+                        )}
+                      </td>
+
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          {item.canonicalTopicId && (
-                            <Link
-                              href={`/questoes?mode=aocp_military&topic=${item.canonicalTopicId}`}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#0F294A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#173B66]"
-                            >
-                              Questões
-                            </Link>
-                          )}
+                          <Link
+                            href={buildQuestionBankHref(row.topicName)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0F294A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#173B66]"
+                          >
+                            Questões
+                          </Link>
                           <button
                             type="button"
-                            onClick={() => setEditing(item)}
+                            onClick={() => openValidationModal(row)}
                             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
                           >
-                            <Edit3 className="h-3 w-3" /> Editar
+                            <Edit3 className="h-3 w-3" /> Validar
                           </button>
                         </div>
                       </td>
@@ -770,275 +1125,153 @@ export default function IncidenciaPage() {
         )}
       </section>
 
-      {/* Modal de Revisão Manual / Validação da Incidência */}
-      {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <form
-            onSubmit={handleSaveEdit}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 border border-slate-200 dark:border-slate-700"
-          >
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Validar / Ajustar Incidência (Provas Militares AOCP)
-            </h3>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Disciplina
-              </label>
-              <select
-                value={editing.subjectId}
-                onChange={(e) => setEditing({ ...editing, subjectId: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+      {/* Pendências Documentais Transparentes (Polícia Militar AOCP — PMES / PMSC) */}
+      {(radar.areasIncluded.includes("policia_militar") ||
+        selectedContestObj.area === "policia_militar") && (
+        <section className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-2.5">
+          <div className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
+            <Info className="h-4 w-4 text-blue-600" />
+            Provas Militares AOCP Pesquisadas com Caderno Pendente na Fonte Oficial
+          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Em respeito à regra de procedência 100% real (sem enunciados inventados), os certames
+            abaixo possuem gabarito definitivo localizado, mas ainda não tiveram o caderno de prova
+            publicado abertamente pela banca:
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            {PENDING_OFFICIAL_EXAMS_CATALOG.map((item) => (
+              <div
+                key={item.title}
+                className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 text-[11px] space-y-1"
               >
-                {activeSubjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Assunto
-              </label>
-              <input
-                value={editing.topicName}
-                onChange={(e) => setEditing({ ...editing, topicName: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Subassunto
-              </label>
-              <input
-                value={editing.subtopicName}
-                onChange={(e) => setEditing({ ...editing, subtopicName: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Taxa de incidência
-                </label>
-                <select
-                  value={editing.militaryAocpChanceLevel ?? editing.incidenceLevel}
-                  onChange={(e) =>
-                    setEditing({
-                      ...editing,
-                      incidenceLevel: e.target.value as IncidenceLevel,
-                      militaryAocpChanceLevel: e.target.value as IncidenceLevel,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
-                >
-                  <option value="alta">Alta incidência / chance</option>
-                  <option value="media">Média incidência / chance</option>
-                  <option value="baixa">Pouca / Baixa incidência</option>
-                  <option value="sem_historico">Novo / Sem histórico</option>
-                </select>
+                <div className="font-bold text-slate-800 dark:text-slate-100">
+                  {item.title} ({item.boardName})
+                </div>
+                <div className="text-slate-500 dark:text-slate-400">{item.statusNote}</div>
+                <div className="flex gap-3 pt-0.5">
+                  <a
+                    href={item.portalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+                  >
+                    Portal oficial <ExternalLink className="h-3 w-3" />
+                  </a>
+                  {item.definitiveKeyUrl && (
+                    <a
+                      href={item.definitiveKeyUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline"
+                    >
+                      Gabarito pós-recursos <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Qtd. Última Prova PMPE
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={editing.lastExamQuestionCount ?? 0}
-                  onChange={(e) =>
-                    setEditing({
-                      ...editing,
-                      lastExamQuestionCount: Number(e.target.value) || 0,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Provas militares AOCP (de 6)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="6"
-                  value={editing.militaryAocpExamsPresent ?? editing.examsAnalyzed}
-                  onChange={(e) =>
-                    setEditing({
-                      ...editing,
-                      militaryAocpExamsPresent: Math.min(6, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Total questões militares
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={editing.militaryAocpQuestionCount ?? editing.questionCount}
-                  onChange={(e) =>
-                    setEditing({
-                      ...editing,
-                      questionCount: Number(e.target.value) || 0,
-                      militaryAocpQuestionCount: Number(e.target.value) || 0,
-                    })
-                  }
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
-              >
-                Salvar e Validar Taxa
-              </button>
-            </div>
-          </form>
-        </div>
+            ))}
+          </div>
+        </section>
       )}
 
-      {/* Modal Adicionar Novo Assunto na Matriz */}
-      {showAddModal && (
+      {/* Modal de Validação Manual com Registro Completo de Auditoria (Parte 1 — Seção 4) */}
+      {validatingRow && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <form
-            onSubmit={handleCreateClassification}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 border border-slate-200 dark:border-slate-700"
+            onSubmit={handleSaveValidation}
+            className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto"
           >
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Classificar Incidência de Novo Assunto
-            </h3>
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                Validação Manual Auditável — {radar.scopeTitle}
+              </span>
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
+                {validatingRow.topicName}
+              </h3>
+              <p className="text-xs text-slate-500">
+                Cálculo automático: <strong>{LEVEL_META[validatingRow.computedLevel].label}</strong>{" "}
+                ({validatingRow.examsPresent} de {validatingRow.examsTotal} prova(s) ={" "}
+                {validatingRow.examPresencePercent}%)
+              </p>
+            </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Disciplina
+                Classificação validada
               </label>
               <select
-                value={newSubjectId}
-                onChange={(e) => {
-                  setNewSubjectId(e.target.value);
-                  setNewCanonicalTopicId("");
-                }}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                value={valLevel}
+                onChange={(e) => setValLevel(e.target.value as IncidenceLevel)}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs font-semibold"
               >
-                {activeSubjects.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+                <option value="alta">Alta incidência histórica</option>
+                <option value="media">Média incidência histórica</option>
+                <option value="baixa">Pouca / Baixa incidência</option>
+                <option value="sem_historico">Dados insuficientes / Sem histórico</option>
               </select>
             </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Assunto do edital
+                Justificativa obrigatória da validação
               </label>
-              <select
-                value={newCanonicalTopicId}
-                onChange={(e) => {
-                  setNewCanonicalTopicId(e.target.value);
-                  const found = db.canonicalTopics.find((t) => t.id === e.target.value);
-                  if (found) setNewTopicName(found.name);
-                }}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs mb-2"
-              >
-                <option value="">Selecionar assunto cadastrado...</option>
-                {addTopicOptions.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <input
+              <textarea
                 required
-                value={newTopicName}
-                onChange={(e) => setNewTopicName(e.target.value)}
-                placeholder="Nome do assunto"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                rows={3}
+                value={valJustification}
+                onChange={(e) => setValJustification(e.target.value)}
+                placeholder="Explique o motivo da confirmação ou ajuste manual desta classificação..."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs"
               />
             </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Subassunto / Detalhamento
+                Provas utilizadas como evidência ({valEvidenceExams.length})
               </label>
-              <input
-                value={newSubtopicName}
-                onChange={(e) => setNewSubtopicName(e.target.value)}
-                placeholder="Ex.: Pontos mais cobrados pela AOCP..."
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Taxa
-                </label>
-                <select
-                  value={newLevel}
-                  onChange={(e) => setNewLevel(e.target.value as IncidenceLevel)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-2 py-2 text-xs"
-                >
-                  <option value="alta">Alta</option>
-                  <option value="media">Média</option>
-                  <option value="baixa">Pouca</option>
-                  <option value="sem_historico">Novo</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Última prova
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={newLastExamCount}
-                  onChange={(e) => setNewLastExamCount(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 py-2 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Provas (de 6)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  max="6"
-                  value={newMilPresent}
-                  onChange={(e) => setNewMilPresent(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-2.5 py-2 text-xs"
-                />
+              <div className="space-y-1 max-h-28 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 bg-slate-50 dark:bg-slate-800/50">
+                {radar.analyzedExams.map((ex) => (
+                  <label
+                    key={ex.examId}
+                    className="flex items-center gap-2 text-[11px] text-slate-700 dark:text-slate-200 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={valEvidenceExams.includes(ex.title)}
+                      onChange={() =>
+                        setValEvidenceExams((prev) =>
+                          prev.includes(ex.title)
+                            ? prev.filter((x) => x !== ex.title)
+                            : [...prev, ex.title]
+                        )
+                      }
+                      className="rounded border-slate-300"
+                    />
+                    <span>{ex.title}</span>
+                  </label>
+                ))}
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Qtd. total em provas militares AOCP
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={newMilQuestions}
-                onChange={(e) => setNewMilQuestions(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
-              />
-            </div>
+
+            {validatingRow.validationHistory.length > 0 && (
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-3 space-y-1.5 text-[11px]">
+                <div className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+                  <History className="h-3.5 w-3.5" /> Histórico de validações anteriores
+                </div>
+                {validatingRow.validationHistory.map((h, idx) => (
+                  <div key={idx} className="text-slate-600 dark:text-slate-300">
+                    • {formatBrDate(h.validatedAt)} — <strong>{h.validatedBy}</strong>:{" "}
+                    {LEVEL_META[h.previousLevel].shortLabel} →{" "}
+                    <strong>{LEVEL_META[h.currentLevel].shortLabel}</strong> ({h.justification})
+                  </div>
+                ))}
+              </div>
+            )}
+
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowAddModal(false)}
+                onClick={() => setValidatingRow(null)}
                 className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
               >
                 Cancelar
@@ -1047,7 +1280,7 @@ export default function IncidenciaPage() {
                 type="submit"
                 className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
               >
-                Adicionar e Validar
+                Salvar Validação Auditada
               </button>
             </div>
           </form>

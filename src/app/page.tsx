@@ -36,6 +36,8 @@ import {
 import { useApp } from "@/context/AppContext";
 import { computeContestMetrics } from "@/lib/analytics";
 import { computeGlobalAccounting } from "@/lib/equivalence";
+import { computeRadarAnalysis } from "@/lib/radarEngine";
+import { EXAM_AREA_LABELS } from "@/types/domain";
 import { formatBrDate, formatMinutesToHours, toYmd } from "@/lib/dateUtils";
 
 export default function DashboardPage() {
@@ -86,19 +88,11 @@ export default function DashboardPage() {
     [metrics.bySubject]
   );
 
-  const topMilitaryTopics = useMemo(
-    () =>
-      db.questionClassifications
-        .filter((c) => c.contestId === db.activeContestId && c.isMilitaryAocpFocus !== false)
-        .sort(
-          (a, b) =>
-            (b.lastExamQuestionCount ?? 0) - (a.lastExamQuestionCount ?? 0) ||
-            (b.militaryAocpQuestionCount ?? b.questionCount) -
-              (a.militaryAocpQuestionCount ?? a.questionCount)
-        )
-        .slice(0, 4),
-    [db.questionClassifications, db.activeContestId]
+  const contestRadar = useMemo(
+    () => computeRadarAnalysis(db, { mode: "contest", contestId: db.activeContestId }),
+    [db]
   );
+  const topRadarTopics = useMemo(() => contestRadar.topics.slice(0, 4), [contestRadar]);
 
   const evolutionData =
     evolutionMode === "semanal" ? metrics.weeklyEvolution : metrics.monthlyEvolution;
@@ -185,8 +179,8 @@ export default function DashboardPage() {
         </Link>
       </section>
 
-      {/* Radar Focado: Última Prova PMPE 2024 + Somente Provas Militares AOCP */}
-      {topMilitaryTopics.length > 0 && (
+      {/* Radar Estratégico Dinâmico — acompanha estritamente o concurso selecionado */}
+      {topRadarTopics.length > 0 && (
         <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -195,10 +189,12 @@ export default function DashboardPage() {
               </div>
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-                  Radar Estratégico — Última Prova PMPE (2024) & Provas Militares AOCP
+                  Radar Estratégico — {activeContest.shortName} ({EXAM_AREA_LABELS[activeContest.area]})
                 </h2>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Assuntos de maior chance histórica considerando exclusivamente provas militares da banca AOCP
+                  {contestRadar.latestExam
+                    ? `Última prova: ${contestRadar.latestExam.title} (${contestRadar.latestExam.boardName}, ${contestRadar.latestExam.year}) · ${contestRadar.totalExamsAnalyzed} prova(s) oficial(is) analisada(s)`
+                    : "Baseado exclusivamente em provas oficiais verificadas deste concurso"}
                 </p>
               </div>
             </div>
@@ -210,30 +206,35 @@ export default function DashboardPage() {
                 Abrir Radar Completo
               </Link>
               <Link
-                href="/questoes?mode=aocp_military"
+                href={`/questoes?areas=${activeContest.area}`}
                 className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-100"
               >
-                Questões Militares AOCP
+                Questões ({EXAM_AREA_LABELS[activeContest.area]})
               </Link>
             </div>
           </div>
 
+          {!contestRadar.hasSufficientHistory && (
+            <div className="rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+              {contestRadar.insufficientHistoryMessage} Exibindo os assuntos cobrados na última prova conhecida.
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {topMilitaryTopics.map((item) => {
-              const subj = db.subjects.find((s) => s.id === item.subjectId);
-              const lvl = item.militaryAocpChanceLevel ?? item.incidenceLevel;
+            {topRadarTopics.map((item) => {
+              const lvl = item.effectiveLevel;
               return (
                 <div
-                  key={item.id}
+                  key={item.key}
                   className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 truncate">
                       <span
                         className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: subj?.color ?? "#1D4ED8" }}
+                        style={{ backgroundColor: item.subjectColor }}
                       />
-                      {subj?.shortName}
+                      {item.subjectShortName}
                     </span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase ${
@@ -241,19 +242,26 @@ export default function DashboardPage() {
                           ? "bg-rose-100 text-rose-800"
                           : lvl === "media"
                           ? "bg-amber-100 text-amber-900"
-                          : "bg-blue-100 text-blue-800"
+                          : lvl === "baixa"
+                          ? "bg-blue-100 text-blue-800"
+                          : "bg-slate-200 text-slate-700"
                       }`}
                     >
-                      {lvl === "alta" ? "Alta" : lvl === "media" ? "Média" : "Pouca"}
+                      {lvl === "alta"
+                        ? "Alta"
+                        : lvl === "media"
+                        ? "Média"
+                        : lvl === "baixa"
+                        ? "Pouca"
+                        : "Sem hist."}
                     </span>
                   </div>
                   <div className="text-xs font-bold text-slate-900 dark:text-slate-100 line-clamp-2">
                     {item.topicName}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Última prova: <strong>{item.lastExamQuestionCount ?? 0} q</strong> ·{" "}
-                    {item.militaryAocpExamsPresent ?? item.examsAnalyzed}/
-                    {item.militaryAocpExamsTotal ?? 6} provas mil.
+                    Última prova: <strong>{item.lastExamQuestionCount} q</strong> ·{" "}
+                    {item.examsPresent}/{item.examsTotal} prova(s) ({item.examPresencePercent}%)
                   </div>
                 </div>
               );

@@ -1,5 +1,50 @@
 export type DataProvenance = "official" | "user_reviewed" | "ai_generated";
 
+export type ExamArea =
+  | "policia_militar"
+  | "policia_civil"
+  | "policia_penal"
+  | "oab";
+
+export const EXAM_AREA_LABELS: Record<ExamArea, string> = {
+  policia_militar: "Polícia Militar",
+  policia_civil: "Polícia Civil",
+  policia_penal: "Polícia Penal",
+  oab: "OAB",
+};
+
+export interface IncidenceValidationRecord {
+  validatedBy: string;
+  validatedAt: string;
+  previousLevel: IncidenceLevel;
+  currentLevel: IncidenceLevel;
+  justification: string;
+  evidenceExams: string[];
+}
+
+export interface QuestionFilterPresetPayload {
+  areas: ExamArea[];
+  boardIds: string[];
+  originContests: string[];
+  positions: string[];
+  years: number[];
+  subjectIds: string[];
+  topics: string[];
+  subtopics: string[];
+  difficulties: QuestionDifficulty[];
+  validationStatuses: QuestionValidationStatus[];
+  provenances: DataProvenance[];
+  personalStatuses: Array<"answered" | "unanswered" | "wrong" | "favorites" | "review">;
+  searchTerm: string;
+}
+
+export interface SavedQuestionFilterPreset {
+  id: string;
+  name: string;
+  createdAt: string;
+  filters: QuestionFilterPresetPayload;
+}
+
 export type QuestionValidationStatus =
   | "validated"
   | "pending_review"
@@ -35,6 +80,7 @@ export interface ExamBoard {
 export interface Contest {
   id: string;
   slug: string;
+  area: ExamArea;
   name: string;
   shortName: string;
   institution: string;
@@ -118,15 +164,23 @@ export interface Topic {
 
 export interface Exam {
   id: string;
+  area: ExamArea;
   contestId: string;
   positionId: string;
   examBoardId: string;
   originContestName?: string;
   originPositionName?: string;
   isMilitaryExam?: boolean;
+  bookletType?: string;
   title: string;
   year: number;
+  appliedDate?: string;
   sourceName: string;
+  sourceUrl?: string;
+  definitiveKeyReference?: string;
+  definitiveKeyUrl?: string;
+  hasDefinitiveKey?: boolean;
+  isLatestForContest?: boolean;
   totalQuestions: number;
   provenance: DataProvenance;
   importedAt: string;
@@ -162,6 +216,7 @@ export interface AnswerKey {
 export interface Question {
   id: string;
   code: string;
+  area: ExamArea;
   contestId: string;
   positionId: string;
   examBoardId: string;
@@ -169,7 +224,7 @@ export interface Question {
   subjectId: string;
   topicId: string;
   topicName: string;
-  // Metadados v2.0 para equivalência central e banco AOCP multi-concursos
+  // Metadados v2.0/v4.0 para taxonomia central, isolamento por área e procedência oficial
   canonicalSubjectId?: string;
   canonicalTopicId?: string;
   canonicalSubtopicId?: string;
@@ -177,6 +232,14 @@ export interface Question {
   originContestName?: string;
   originPositionName?: string;
   isMilitaryExam?: boolean;
+  questionNumber?: number;
+  bookletType?: string;
+  sourceDocument?: string;
+  sourceUrl?: string;
+  definitiveKeyReference?: string;
+  definitiveKeyUrl?: string;
+  dedupKey?: string;
+  bookletVariants?: string[];
   styleTags?: string[];
   year: number;
   difficulty: QuestionDifficulty;
@@ -374,6 +437,7 @@ export interface EditalDocument {
 
 export interface QuestionClassification {
   id: string;
+  area?: ExamArea;
   contestId: string;
   subjectId: string;
   canonicalTopicId?: string;
@@ -384,7 +448,6 @@ export interface QuestionClassification {
   percentage: number;
   incidenceLevel: IncidenceLevel;
   examsAnalyzed: number;
-  // Radar focado: Última Prova PMPE Oficial + Outras Provas Militares da Banca AOCP
   lastExamQuestionCount?: number;
   militaryAocpExamsPresent?: number;
   militaryAocpExamsTotal?: number;
@@ -392,6 +455,9 @@ export interface QuestionClassification {
   militaryAocpChanceLevel?: IncidenceLevel;
   militaryExamsList?: string[];
   isMilitaryAocpFocus?: boolean;
+  // Trilha de auditoria de validação manual (RF13 v4)
+  validationHistory?: IncidenceValidationRecord[];
+  evidenceExams?: string[];
   provenance: DataProvenance;
   manuallyVerified: boolean;
   inCurrentEdital: boolean;
@@ -474,6 +540,7 @@ export interface AppDatabase {
   editalDocuments: EditalDocument[];
   questionClassifications: QuestionClassification[];
   studyRecommendations: StudyRecommendation[];
+  savedFilterPresets?: SavedQuestionFilterPreset[];
   aiChatHistory?: PersistedAiMessage[];
   historyResetAt?: string;
   timer: TimerState;

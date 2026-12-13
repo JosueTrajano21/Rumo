@@ -153,6 +153,8 @@ try {
         path.join(ROOT, "src/lib/backup.ts"),
         path.join(ROOT, "src/data/seedDatabase.ts"),
         path.join(ROOT, "src/lib/equivalence.ts"),
+        path.join(ROOT, "src/lib/questionFilters.ts"),
+        path.join(ROOT, "src/lib/radarEngine.ts"),
       ],
     })
   );
@@ -206,7 +208,7 @@ try {
   }
 
   // Teste de adulteração (checksum SHA-256)
-  const tampered = exportedJson.replace("Teoria da Pena", "Teoria Adulterada");
+  const tampered = exportedJson.replace('"themeMode": "light"', '"themeMode": "dark"');
   const tamperedRes = await parseAndRestoreBackup(tampered, baseDb, "merge");
   if (tamperedRes.ok) {
     fail("Restauração aceitou backup com checksum SHA-256 adulterado!");
@@ -292,23 +294,208 @@ try {
     fail(`Falha equivalência: teoria=${teoriaContests.length}, dosimetria=${dosimContests.length}`);
   }
 
-  const aocpAll = getAocpQuestionsForPmpeEdital(baseDb, { militaryOnly: false });
-  const aocpMil = getAocpQuestionsForPmpeEdital(baseDb, { militaryOnly: true });
-  if (aocpMil.length >= 10 && aocpMil.length < aocpAll.length && aocpMil.every((q) => isQuestionFromMilitaryExam(q))) {
-    pass(`Filtro Somente Provas Militares AOCP validado: ${aocpMil.length} questões militares puras (excluindo ${aocpAll.length - aocpMil.length} questões civis)`);
+  const {
+    createDefaultQuestionFilters,
+    createEmptyQuestionFilters,
+    deduplicateQuestions,
+    filterQuestions,
+  } = require(path.join(distSrc, "lib/questionFilters.js"));
+  const {
+    computeRadarAnalysis,
+    INSUFFICIENT_HISTORY_MESSAGE,
+  } = require(path.join(distSrc, "lib/radarEngine.js"));
+
+  console.log("\n=== 6. TESTES OBRIGATÓRIOS v4 (17 CENÁRIOS: ZERO IA, FILTROS MÚLTIPLOS, ÁREAS E RADAR MULTICONCURSOS) ===");
+  const emptyAns = new Map();
+
+  // Regra inegociável: ZERO questões geradas por IA + 100% procedência documentada
+  const aiQuestions = baseDb.questions.filter((q) => q.provenance === "ai_generated");
+  const missingProv = baseDb.questions.filter(
+    (q) => !q.area || !q.sourceDocument || !q.sourceUrl || !q.definitiveKeyReference || !q.bookletType || !q.questionNumber
+  );
+  if (aiQuestions.length === 0 && missingProv.length === 0 && baseDb.questions.length >= 500) {
+    pass(`Regra absoluta de procedência: ${baseDb.questions.length} questões reais oficiais, 0 geradas por IA, 100% com caderno, nº, fonte e gabarito definitivo`);
   } else {
-    fail(`Falha filtro militar AOCP: mil=${aocpMil.length}, all=${aocpAll.length}`);
+    fail(`Falha procedência: total=${baseDb.questions.length}, ai=${aiQuestions.length}, missingProv=${missingProv.length}`);
   }
 
-  const qopmCls = baseDb.questionClassifications.filter((c) => c.contestId === "contest-pmpe-qopm");
-  const altaCnt = qopmCls.filter((c) => (c.militaryAocpChanceLevel || c.incidenceLevel) === "alta").length;
-  const mediaCnt = qopmCls.filter((c) => (c.militaryAocpChanceLevel || c.incidenceLevel) === "media").length;
-  const baixaCnt = qopmCls.filter((c) => (c.militaryAocpChanceLevel || c.incidenceLevel) === "baixa").length;
-  const withLastExam = qopmCls.filter((c) => (c.lastExamQuestionCount || 0) > 0).length;
-  if (altaCnt > 0 && mediaCnt > 0 && baixaCnt > 0 && withLastExam >= 20) {
-    pass(`Radar Militar AOCP + Última Prova PMPE populado: ${qopmCls.length} assuntos (${altaCnt} Alta, ${mediaCnt} Média, ${baixaCnt} Pouca · ${withLastExam} com dados da Última Prova 2024)`);
+  // T1: Seleção de PMPE Oficial isoladamente
+  const t1 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], originContests: ["PMPE — Oficial Combatente"] }, emptyAns);
+  if (t1.length >= 80 && t1.every((q) => q.originContestName === "PMPE — Oficial Combatente" && q.area === "policia_militar")) {
+    pass(`Teste 1 (PMPE Oficial isolado): ${t1.length} questões reais (AOCP 2024 + UPENET 2018)`);
   } else {
-    fail(`Matriz militar AOCP incompleta: alta=${altaCnt}, media=${mediaCnt}, baixa=${baixaCnt}, lastExam=${withLastExam}`);
+    fail(`Teste 1 falhou: ${t1.length}`);
+  }
+
+  // T2: Seleção de PMPE Soldado isoladamente
+  const t2 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], originContests: ["PMPE — Soldado"] }, emptyAns);
+  if (t2.length >= 100 && t2.every((q) => q.originContestName === "PMPE — Soldado" && q.area === "policia_militar")) {
+    pass(`Teste 2 (PMPE Soldado isolado): ${t2.length} questões reais (AOCP 2024 + UPENET 2018/2016)`);
+  } else {
+    fail(`Teste 2 falhou: ${t2.length}`);
+  }
+
+  // T3: Seleção de PMGO Cadete
+  const t3 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], originContests: ["PMGO — Cadete (Oficial)"] }, emptyAns);
+  if (t3.length >= 35 && t3.every((q) => q.originContestName === "PMGO — Cadete (Oficial)" && q.examBoardId === "board-aocp")) {
+    pass(`Teste 3 (PMGO Cadete 2022 AOCP): ${t3.length} questões reais`);
+  } else {
+    fail(`Teste 3 falhou: ${t3.length}`);
+  }
+
+  // T4: Seleção de PMGO Soldado
+  const t4 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], originContests: ["PMGO — Soldado"] }, emptyAns);
+  if (t4.length >= 35 && t4.every((q) => q.originContestName === "PMGO — Soldado" && q.examBoardId === "board-aocp")) {
+    pass(`Teste 4 (PMGO Soldado 2022 AOCP): ${t4.length} questões reais`);
+  } else {
+    fail(`Teste 4 falhou: ${t4.length}`);
+  }
+
+  // T5: Seleção de PMDF Soldado
+  const t5 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], originContests: ["PMDF — Soldado"] }, emptyAns);
+  if (t5.length >= 50 && t5.every((q) => q.originContestName === "PMDF — Soldado" && q.examBoardId === "board-aocp")) {
+    pass(`Teste 5 (PMDF Soldado 2023 AOCP): ${t5.length} questões reais`);
+  } else {
+    fail(`Teste 5 falhou: ${t5.length}`);
+  }
+
+  // T6 & T7: PMES Oficial / PMES Soldado (pendência documental transparente — zero inventadas)
+  const t6 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], originContests: ["PMES — Oficial Combatente"] }, emptyAns);
+  const t7 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], originContests: ["PMES — Soldado"] }, emptyAns);
+  if (t6.length === 0 && t7.length === 0) {
+    pass("Testes 6 & 7 (PMES Oficial e PMES Soldado): 0 enunciados fabricados (gabaritos pós-recursos localizados; cadernos pendentes na fonte oficial)");
+  } else {
+    fail(`Testes 6/7 inesperados: pmesOf=${t6.length}, pmesSd=${t7.length}`);
+  }
+
+  // T8: Seleção de múltiplas bancas (AOCP + Cebraspe em Polícia Militar)
+  const t8 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], boardIds: ["board-aocp", "board-cebraspe"] }, emptyAns);
+  const t8Boards = new Set(t8.map((q) => q.examBoardId));
+  if (t8.length >= 300 && t8Boards.has("board-aocp") && t8Boards.has("board-cebraspe") && t8Boards.size === 2 && t8.every((q) => q.area === "policia_militar")) {
+    pass(`Teste 8 (Múltiplas bancas AOCP + Cebraspe na área Militar): ${t8.length} questões sem vazar outras áreas/bancas`);
+  } else {
+    fail(`Teste 8 falhou: len=${t8.length}, boards=${[...t8Boards].join(",")}`);
+  }
+
+  // T9: Seleção de múltiplos concursos (PMPE Oficial + PMGO Cadete + Direito Constitucional)
+  const t9 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], boardIds: ["board-aocp"], originContests: ["PMPE — Oficial Combatente", "PMGO — Cadete (Oficial)"], subjectIds: ["csub-const"] }, emptyAns);
+  const t9Origins = new Set(t9.map((q) => q.originContestName));
+  if (t9.length >= 10 && t9Origins.size === 2 && t9.every((q) => q.canonicalSubjectId === "csub-const" && q.examBoardId === "board-aocp")) {
+    pass(`Teste 9 (Múltiplos concursos PMPE Oficial + PMGO Cadete · AOCP · Dir. Constitucional): ${t9.length} questões exatas`);
+  } else {
+    fail(`Teste 9 falhou: len=${t9.length}, origins=${[...t9Origins].join(",")}`);
+  }
+
+  // T10: Seleção de múltiplas áreas (Polícia Civil + Polícia Penal)
+  const t10 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_civil", "policia_penal"], boardIds: ["board-cebraspe"] }, emptyAns);
+  const t10Areas = new Set(t10.map((q) => q.area));
+  if (t10.length >= 120 && t10Areas.has("policia_civil") && t10Areas.has("policia_penal") && !t10Areas.has("policia_militar") && !t10Areas.has("oab")) {
+    pass(`Teste 10 (Múltiplas áreas Civil + Penal · Cebraspe): ${t10.length} questões sem mistura com Militar ou OAB`);
+  } else {
+    fail(`Teste 10 falhou: len=${t10.length}, areas=${[...t10Areas].join(",")}`);
+  }
+
+  // T11: Combinação de disciplina e assunto
+  const t11 = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), areas: ["policia_militar"], subjectIds: ["csub-penalmil"], topics: ["Crime Militar (Art. 9º CPM) e Competência"] }, emptyAns);
+  if (t11.length >= 5 && t11.every((q) => q.canonicalSubjectId === "csub-penalmil" && q.topicName === "Crime Militar (Art. 9º CPM) e Competência")) {
+    pass(`Teste 11 (Combinação disciplina + assunto): ${t11.length} questões de Penal Militar -> Art. 9º CPM`);
+  } else {
+    fail(`Teste 11 falhou: len=${t11.length}`);
+  }
+
+  // T12: Separação estrita entre Polícia Militar, Civil, Penal e OAB (padrão default = Militar puro)
+  const defMil = filterQuestions(baseDb, createDefaultQuestionFilters("policia_militar"), emptyAns);
+  const onlyCiv = filterQuestions(baseDb, createDefaultQuestionFilters("policia_civil"), emptyAns);
+  const onlyPen = filterQuestions(baseDb, createDefaultQuestionFilters("policia_penal"), emptyAns);
+  const onlyOab = filterQuestions(baseDb, createDefaultQuestionFilters("oab"), emptyAns);
+  if (
+    defMil.every((q) => q.area === "policia_militar") &&
+    onlyCiv.length >= 80 && onlyCiv.every((q) => q.area === "policia_civil") &&
+    onlyPen.length >= 40 && onlyPen.every((q) => q.area === "policia_penal") &&
+    onlyOab.length >= 30 && onlyOab.every((q) => q.area === "oab")
+  ) {
+    pass(`Teste 12 (Separação estrita entre 4 áreas): Militar=${defMil.length}, Civil=${onlyCiv.length}, Penal=${onlyPen.length}, OAB=${onlyOab.length}`);
+  } else {
+    fail(`Teste 12 falhou: mil=${defMil.length}, civ=${onlyCiv.length}, pen=${onlyPen.length}, oab=${onlyOab.length}`);
+  }
+
+  // T13: Deduplicação entre cadernos com alternativas embaralhadas + cálculo de incidência sem duplicidade
+  const sampleQ = baseDb.questions[0];
+  const shuffledClone = {
+    ...sampleQ,
+    id: "q-dup-booklet-test",
+    code: "DUP-TIPO2",
+    bookletType: "Tipo 02",
+    dedupKey: undefined,
+    alternatives: [...sampleQ.alternatives].reverse(),
+  };
+  const dedupRes = deduplicateQuestions([sampleQ, shuffledClone]);
+  const radarPmpeOf = computeRadarAnalysis(baseDb, { mode: "contest", contestId: "contest-pmpe-qopm" });
+  const radarPmpeSd = computeRadarAnalysis(baseDb, { mode: "contest", contestId: "contest-pmpe-sd" });
+  const radarPcpe = computeRadarAnalysis(baseDb, { mode: "contest", contestId: "contest-pcpe" });
+  const radarPppe = computeRadarAnalysis(baseDb, { mode: "contest", contestId: "contest-pppe" });
+  const radarOab = computeRadarAnalysis(baseDb, { mode: "contest", contestId: "contest-oab-pe" });
+  const radarMilAocp = computeRadarAnalysis(baseDb, { mode: "combined", areas: ["policia_militar"], boardIds: ["board-aocp"], combinedLabel: "Provas Militares AOCP" });
+
+  const noPmpeLeakInOtherRadars =
+    radarPmpeSd.latestExam?.examId === "exam-sd-2024" &&
+    radarPcpe.latestExam?.area === "policia_civil" &&
+    !radarPcpe.scopeSubtitle.includes("PMPE") &&
+    radarPppe.latestExam?.area === "policia_penal" &&
+    radarPppe.hasSufficientHistory === false &&
+    radarPppe.insufficientHistoryMessage === INSUFFICIENT_HISTORY_MESSAGE &&
+    radarOab.latestExam?.area === "oab" &&
+    radarOab.hasSufficientHistory === false &&
+    radarOab.insufficientHistoryMessage === INSUFFICIENT_HISTORY_MESSAGE &&
+    radarMilAocp.isCombinedAnalysis === true &&
+    radarMilAocp.totalExamsAnalyzed === 6 &&
+    radarMilAocp.areasIncluded.every((a) => a === "policia_militar");
+
+  if (dedupRes.unique.length === 1 && dedupRes.duplicatesExcluded === 1 && noPmpeLeakInOtherRadars) {
+    pass(`Teste 13 (Deduplicação entre cadernos + Radar independente): dup excluída=1; PMPE Of=${radarPmpeOf.totalExamsAnalyzed}p, PMPE Sd=${radarPmpeSd.totalExamsAnalyzed}p, PCPE=${radarPcpe.totalExamsAnalyzed}p, PPPE=${radarPppe.totalExamsAnalyzed}p (insuf.), OAB=${radarOab.totalExamsAnalyzed}p (insuf.), Combinado Mil AOCP=${radarMilAocp.totalExamsAnalyzed}p`);
+  } else {
+    fail(`Teste 13 falhou: dedup=${JSON.stringify(dedupRes.duplicatesExcluded)}, noLeak=${noPmpeLeakInOtherRadars}, pcpeLatest=${radarPcpe.latestExam?.examId}, pppeMsg=${radarPppe.insufficientHistoryMessage}`);
+  }
+
+  // T14 & T15: Questões anuladas excluídas das estatísticas e gabaritos definitivos preservados
+  const annulledQs = baseDb.questions.filter((q) => q.answerKey.isAnnulled || q.validationStatus === "annulled");
+  const testDbWithAnnulledAns = {
+    ...baseDb,
+    userAnswers: [
+      ...baseDb.userAnswers,
+      {
+        id: "ua-annulled-test",
+        userId: baseDb.user.id,
+        questionId: annulledQs[0].id,
+        contestId: "contest-pmpe-qopm",
+        subjectId: annulledQs[0].subjectId,
+        topicName: annulledQs[0].topicName,
+        selectedLetter: "A",
+        correctLetter: "A",
+        isCorrect: true,
+        hadDifficulty: false,
+        timeSpentSeconds: 30,
+        answeredAt: new Date().toISOString(),
+      },
+    ],
+  };
+  const acctBefore = computeGlobalAccounting(baseDb);
+  const acctWithAnnulled = computeGlobalAccounting(testDbWithAnnulledAns);
+  if (
+    annulledQs.length >= 25 &&
+    acctWithAnnulled.realTotalQuestions === acctBefore.realTotalQuestions &&
+    baseDb.questions.every((q) => q.answerKey.provenance === "official" && Boolean(q.answerKey.validatedBy))
+  ) {
+    pass(`Testes 14 & 15 (Questões anuladas e gabaritos definitivos): ${annulledQs.length} anuladas identificadas e excluídas da pontuação; 100% gabaritos definitivos oficiais`);
+  } else {
+    fail(`Testes 14/15 falharam: annulled=${annulledQs.length}, before=${acctBefore.realTotalQuestions}, after=${acctWithAnnulled.realTotalQuestions}`);
+  }
+
+  const aocpMil = getAocpQuestionsForPmpeEdital(baseDb, { militaryOnly: true });
+  if (aocpMil.length >= 200 && aocpMil.every((q) => isQuestionFromMilitaryExam(q))) {
+    pass(`Base Militar Instituto AOCP validada: ${aocpMil.length} questões reais militares puras`);
+  } else {
+    fail(`Falha base militar AOCP: mil=${aocpMil.length}`);
   }
 
   const acct = computeGlobalAccounting(baseDb);

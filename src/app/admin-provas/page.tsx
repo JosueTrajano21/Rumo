@@ -13,6 +13,8 @@ import {
 import { useApp } from "@/context/AppContext";
 import {
   AlternativeLetter,
+  EXAM_AREA_LABELS,
+  ExamArea,
   QuestionDifficulty,
   QuestionValidationStatus,
 } from "@/types/domain";
@@ -41,7 +43,11 @@ export default function AdminProvasPage() {
   const [examTitle, setExamTitle] = useState("");
   const [examYear, setExamYear] = useState("2025");
   const [examBoardId, setExamBoardId] = useState("board-aocp");
+  const [examArea, setExamArea] = useState<ExamArea>(activeContest.area);
+  const [bookletType, setBookletType] = useState("Tipo 01");
   const [sourceName, setSourceName] = useState("Caderno Oficial PDF");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [definitiveKeyRef, setDefinitiveKeyRef] = useState("Gabarito Definitivo Oficial");
   const [rawExamText, setRawExamText] = useState("");
   const [drafts, setDrafts] = useState<ParsedDraftQuestion[]>([]);
   const [importMsg, setImportMsg] = useState("");
@@ -51,7 +57,9 @@ export default function AdminProvasPage() {
   const [mCanonicalTopicId, setMCanonicalTopicId] = useState("");
   const [mCanonicalSubtopicId, setMCanonicalSubtopicId] = useState("");
   const [mTopic, setMTopic] = useState("");
-  const [mIsMilitary, setMIsMilitary] = useState(true);
+  const [mArea, setMArea] = useState<ExamArea>(activeContest.area);
+  const [mBooklet, setMBooklet] = useState("Tipo 01");
+  const [mSourceUrl, setMSourceUrl] = useState("");
   const [mYear, setMYear] = useState("2025");
   const [mDiff, setMDiff] = useState<QuestionDifficulty>("media");
   const [mStatement, setMStatement] = useState("");
@@ -139,8 +147,9 @@ export default function AdminProvasPage() {
         t.canonicalSubjectId === subObj?.canonicalSubjectId &&
         draft.suggestedTopic.toLowerCase().includes(t.name.toLowerCase().slice(0, 10))
     );
-    addQuestion({
+    const res = addQuestion({
       code: `IMP-${examYear}-${Math.floor(100 + Math.random() * 900)}`,
+      area: examArea,
       contestId: db.activeContestId,
       positionId: posId,
       examBoardId,
@@ -151,6 +160,11 @@ export default function AdminProvasPage() {
       topicName: matchedCanonTopic?.name ?? draft.suggestedTopic,
       originContestName: examTitle.trim() || activeContest.shortName,
       originPositionName: "Cargo oficial da prova importada",
+      isMilitaryExam: examArea === "policia_militar",
+      bookletType: bookletType.trim() || "Caderno Oficial",
+      sourceDocument: sourceName.trim() || "Caderno Oficial PDF",
+      sourceUrl: sourceUrl.trim() || undefined,
+      definitiveKeyReference: definitiveKeyRef.trim() || "Gabarito Definitivo Oficial",
       year: Number(examYear) || 2025,
       difficulty: "media",
       statement: draft.statement,
@@ -173,19 +187,30 @@ export default function AdminProvasPage() {
       markedForReview: false,
     });
     setDrafts((prev) => prev.filter((d) => d.tempId !== draft.tempId));
-    setImportMsg("Questão oficial validada e publicada com sucesso no Banco de Questões!");
+    setImportMsg(
+      res.ok
+        ? "Questão oficial validada e publicada com sucesso no Banco de Questões!"
+        : `Questão identificada como duplicata de ${res.duplicateOf} (outro caderno) — variante registrada sem duplicação.`
+    );
   }
 
   function handleRegisterExam() {
     if (!examTitle.trim()) return;
     const posId = db.positions.find((p) => p.contestId === db.activeContestId)?.id ?? "pos-qopm";
     addExam({
+      area: examArea,
       contestId: db.activeContestId,
       positionId: posId,
       examBoardId,
+      originContestName: examTitle.trim(),
+      isMilitaryExam: examArea === "policia_militar",
+      bookletType: bookletType.trim() || "Caderno Oficial",
       title: examTitle.trim(),
       year: Number(examYear) || 2025,
       sourceName: sourceName.trim() || "Arquivo oficial",
+      sourceUrl: sourceUrl.trim() || undefined,
+      definitiveKeyReference: definitiveKeyRef.trim() || undefined,
+      hasDefinitiveKey: true,
       totalQuestions: Math.max(1, drafts.length || 60),
       provenance: "official",
     });
@@ -205,8 +230,9 @@ export default function AdminProvasPage() {
     ];
     const cTop = db.canonicalTopics.find((t) => t.id === mCanonicalTopicId);
     const cSubtop = db.canonicalSubtopics.find((st) => st.id === mCanonicalSubtopicId);
-    addQuestion({
+    const res = addQuestion({
       code: `MAN-${mYear}-${Math.floor(100 + Math.random() * 900)}`,
+      area: mArea,
       contestId: db.activeContestId,
       positionId: posId,
       examBoardId,
@@ -217,7 +243,11 @@ export default function AdminProvasPage() {
       subtopicName: cSubtop?.name,
       originContestName: mOrigin.trim() || activeContest.shortName,
       originPositionName: "Cargo do concurso",
-      isMilitaryExam: mIsMilitary,
+      isMilitaryExam: mArea === "policia_militar",
+      bookletType: mBooklet.trim() || "Caderno Oficial",
+      sourceDocument: mOrigin.trim() || activeContest.shortName,
+      sourceUrl: mSourceUrl.trim() || undefined,
+      definitiveKeyReference: "Gabarito oficial conferido manualmente",
       topicId: "top-manual",
       topicName: mTopic.trim() || cTop?.name || "Assunto cadastrado manualmente",
       year: Number(mYear) || 2025,
@@ -252,7 +282,11 @@ export default function AdminProvasPage() {
     setMAltE("");
     setMExplanation("");
     setMLegal("");
-    setManualSuccess("Questão cadastrada e validada com sucesso no Banco de Questões!");
+    setManualSuccess(
+      res.ok
+        ? "Questão oficial cadastrada e validada com sucesso no Banco de Questões!"
+        : `Duplicata detectada (${res.duplicateOf}): caderno vinculado sem duplicar questão.`
+    );
     setTimeout(() => setManualSuccess(""), 4000);
   }
 
@@ -354,12 +388,48 @@ export default function AdminProvasPage() {
               />
             </div>
 
-            <input
-              value={sourceName}
-              onChange={(e) => setSourceName(e.target.value)}
-              placeholder="Fonte oficial (ex.: Caderno Tipo 1 — Instituto AOCP / SDS-PE)"
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <select
+                value={examArea}
+                onChange={(e) => setExamArea(e.target.value as ExamArea)}
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              >
+                {(["policia_militar", "policia_civil", "policia_penal", "oab"] as const).map(
+                  (a) => (
+                    <option key={a} value={a}>
+                      Área: {EXAM_AREA_LABELS[a]}
+                    </option>
+                  )
+                )}
+              </select>
+              <input
+                value={bookletType}
+                onChange={(e) => setBookletType(e.target.value)}
+                placeholder="Caderno (ex.: Tipo 01, Caderno A)"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                value={sourceUrl}
+                onChange={(e) => setSourceUrl(e.target.value)}
+                placeholder="Link oficial da fonte (opcional)"
+                className="rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                value={sourceName}
+                onChange={(e) => setSourceName(e.target.value)}
+                placeholder="Fonte oficial (ex.: Caderno Tipo 1 — Instituto AOCP / SDS-PE)"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+              <input
+                value={definitiveKeyRef}
+                onChange={(e) => setDefinitiveKeyRef(e.target.value)}
+                placeholder="Referência ao gabarito definitivo"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
 
             <textarea
               rows={6}
@@ -618,15 +688,42 @@ export default function AdminProvasPage() {
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-            <input
-              type="checkbox"
-              checked={mIsMilitary}
-              onChange={(e) => setMIsMilitary(e.target.checked)}
-              className="rounded border-slate-300"
-            />
-            Questão de Prova Militar (incluir no filtro &ldquo;Somente Provas Militares AOCP&rdquo;)
-          </label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Área isolada</label>
+              <select
+                value={mArea}
+                onChange={(e) => setMArea(e.target.value as ExamArea)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              >
+                {(["policia_militar", "policia_civil", "policia_penal", "oab"] as const).map(
+                  (a) => (
+                    <option key={a} value={a}>
+                      {EXAM_AREA_LABELS[a]}
+                    </option>
+                  )
+                )}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Tipo / Cor do caderno</label>
+              <input
+                value={mBooklet}
+                onChange={(e) => setMBooklet(e.target.value)}
+                placeholder="Ex.: Tipo 01, Caderno Azul"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Link da fonte oficial</label>
+              <input
+                value={mSourceUrl}
+                onChange={(e) => setMSourceUrl(e.target.value)}
+                placeholder="https://..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Origem / Fonte oficial</label>

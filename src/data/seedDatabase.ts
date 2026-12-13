@@ -55,24 +55,42 @@ const SESSION_TAXONOMY_FALLBACK: Record<
 export function createSeedDatabase(): AppDatabase {
   const userId = "user-emy-001";
   const allQuestions = enrichQuestionsWithTaxonomy(SEED_QUESTIONS);
+  const qopmReal = allQuestions.filter(
+    (q) => q.examId === "exam-qopm-2024" && !q.answerKey.isAnnulled
+  );
+  const pickRealId = (cSub: string, idx = 0) =>
+    qopmReal.filter((q) => q.canonicalSubjectId === cSub)[idx]?.id ?? qopmReal[0]?.id ?? "q-pmpe24-of-31";
+  const qConst1 = pickRealId("csub-const", 0);
+  const qConst2 = pickRealId("csub-const", 1);
+  const qPmil1 = pickRealId("csub-penalmil", 0);
+  const qPmil2 = pickRealId("csub-penalmil", 1);
+  const qAdm1 = pickRealId("csub-adm", 0);
+  const qAdm2 = pickRealId("csub-adm", 1);
+  const qLeg1 = pickRealId("csub-legext", 0);
+  const qPenal1 = pickRealId("csub-penal", 0);
+  const qPenal2 = pickRealId("csub-penal", 1);
+  const qPp1 = pickRealId("csub-procpenal", 0);
+  const qPp2 = pickRealId("csub-procpenal", 1);
+  const qPort1 = pickRealId("csub-port", 0);
+  const qRlm1 = pickRealId("csub-rlm", 0);
+  const qDh1 = pickRealId("csub-dh", 0);
 
   const rawAnswers = [
-    { id: "ua-01", questionId: "q-qopm-001", subjectId: "sub-qopm-const", topicName: "Direitos e Garantias Fundamentais (Art. 5º)", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 95, answeredAt: daysAgoIso(12, 19, 10) },
-    { id: "ua-02", questionId: "q-qopm-002", subjectId: "sub-qopm-const", topicName: "Defesa do Estado e Segurança Pública (Art. 144)", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 68, answeredAt: daysAgoIso(11, 20, 0) },
-    { id: "ua-03", questionId: "q-qopm-003", subjectId: "sub-qopm-penalmil", topicName: "Crime Militar (Art. 9º CPM) e Competência", selectedLetter: "E" as const, correctLetter: "B" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 155, answeredAt: daysAgoIso(10, 18, 40) },
-    { id: "ua-04", questionId: "q-qopm-003", subjectId: "sub-qopm-penalmil", topicName: "Crime Militar (Art. 9º CPM) e Competência", selectedLetter: "A" as const, correctLetter: "B" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 130, answeredAt: daysAgoIso(5, 20, 15) },
-    { id: "ua-05", questionId: "q-qopm-004", subjectId: "sub-qopm-penalmil", topicName: "Inquérito Policial Militar (IPM) e Prisão em Flagrante", selectedLetter: "A" as const, correctLetter: "B" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 112, answeredAt: daysAgoIso(8, 19, 30) },
-    { id: "ua-06", questionId: "q-qopm-005", subjectId: "sub-qopm-adm", topicName: "Poderes Administrativos e Poder de Polícia", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 88, answeredAt: daysAgoIso(7, 19, 45) },
-    { id: "ua-07", questionId: "q-qopm-006", subjectId: "sub-qopm-legext", topicName: "Estatuto dos Policiais Militares de PE (Lei nº 6.783/74)", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 74, answeredAt: daysAgoIso(6, 20, 5) },
-    { id: "ua-08", questionId: "q-qopm-007", subjectId: "sub-qopm-legext", topicName: "Lei de Abuso de Autoridade (Lei nº 13.869/19)", selectedLetter: "D" as const, correctLetter: "C" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 140, answeredAt: daysAgoIso(4, 21, 0) },
-    { id: "ua-09", questionId: "q-qopm-008", subjectId: "sub-qopm-penal", topicName: "Teoria do Crime e Excludentes de Ilicitude", selectedLetter: "A" as const, correctLetter: "A" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 82, answeredAt: daysAgoIso(4, 21, 12) },
-    { id: "ua-10", questionId: "q-qopm-009", subjectId: "sub-qopm-procpenal", topicName: "Prisões, Flagrante e Medidas Cautelares", selectedLetter: "E" as const, correctLetter: "B" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 160, answeredAt: daysAgoIso(3, 19, 20) },
-    { id: "ua-11", questionId: "q-qopm-010", subjectId: "sub-qopm-procpenal", topicName: "Inquérito Policial e Provas", selectedLetter: "C" as const, correctLetter: "C" as const, isCorrect: true, hadDifficulty: true, timeSpentSeconds: 105, answeredAt: daysAgoIso(3, 19, 35) },
-    { id: "ua-12", questionId: "q-qopm-011", subjectId: "sub-qopm-adm", topicName: "Atos Administrativos", selectedLetter: "C" as const, correctLetter: "C" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 65, answeredAt: daysAgoIso(2, 18, 50) },
-    { id: "ua-13", questionId: "q-qopm-012", subjectId: "sub-qopm-port", topicName: "Regência, Crase e Concordância", selectedLetter: "A" as const, correctLetter: "A" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 70, answeredAt: daysAgoIso(2, 19, 10) },
-    { id: "ua-14", questionId: "q-qopm-013", subjectId: "sub-qopm-rlm", topicName: "Lógica Proposicional, Equivalências e Negações", selectedLetter: "C" as const, correctLetter: "B" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 145, answeredAt: daysAgoIso(1, 20, 0) },
-    { id: "ua-15", questionId: "q-qopm-014", subjectId: "sub-qopm-dh", topicName: "Sistema Interamericano e Regras de Uso da Força", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 90, answeredAt: daysAgoIso(1, 20, 20) },
-    { id: "ua-16", questionId: "q-qopm-015", subjectId: "sub-qopm-penal", topicName: "Crimes contra a Administração Pública", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 60, answeredAt: daysAgoIso(0, 9, 15) },
+    { id: "ua-01", questionId: qConst1, subjectId: "sub-qopm-const", topicName: "Direitos e Garantias Fundamentais (Art. 5º)", selectedLetter: "A" as const, correctLetter: "A" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 95, answeredAt: daysAgoIso(12, 19, 10) },
+    { id: "ua-02", questionId: qConst2, subjectId: "sub-qopm-const", topicName: "Defesa do Estado e Segurança Pública (Art. 144)", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 68, answeredAt: daysAgoIso(11, 20, 0) },
+    { id: "ua-03", questionId: qPmil1, subjectId: "sub-qopm-penalmil", topicName: "Crime Militar (Art. 9º CPM) e Competência", selectedLetter: "E" as const, correctLetter: "D" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 155, answeredAt: daysAgoIso(10, 18, 40) },
+    { id: "ua-04", questionId: qPmil1, subjectId: "sub-qopm-penalmil", topicName: "Crime Militar (Art. 9º CPM) e Competência", selectedLetter: "A" as const, correctLetter: "D" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 130, answeredAt: daysAgoIso(5, 20, 15) },
+    { id: "ua-05", questionId: qPmil2, subjectId: "sub-qopm-penalmil", topicName: "Inquérito Policial Militar (IPM) e Prisão em Flagrante", selectedLetter: "A" as const, correctLetter: "B" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 112, answeredAt: daysAgoIso(8, 19, 30) },
+    { id: "ua-06", questionId: qAdm1, subjectId: "sub-qopm-adm", topicName: "Poderes Administrativos e Poder de Polícia", selectedLetter: "D" as const, correctLetter: "D" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 88, answeredAt: daysAgoIso(7, 19, 45) },
+    { id: "ua-07", questionId: qLeg1, subjectId: "sub-qopm-legext", topicName: "Estatuto dos Policiais Militares de PE (Lei nº 6.783/74)", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 74, answeredAt: daysAgoIso(6, 20, 5) },
+    { id: "ua-08", questionId: qPenal1, subjectId: "sub-qopm-penal", topicName: "Teoria do Crime e Excludentes de Ilicitude", selectedLetter: "A" as const, correctLetter: "A" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 82, answeredAt: daysAgoIso(4, 21, 12) },
+    { id: "ua-09", questionId: qPp1, subjectId: "sub-qopm-procpenal", topicName: "Prisões, Flagrante e Medidas Cautelares", selectedLetter: "E" as const, correctLetter: "D" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 160, answeredAt: daysAgoIso(3, 19, 20) },
+    { id: "ua-10", questionId: qPp2, subjectId: "sub-qopm-procpenal", topicName: "Inquérito Policial e Provas", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: true, timeSpentSeconds: 105, answeredAt: daysAgoIso(3, 19, 35) },
+    { id: "ua-11", questionId: qAdm2, subjectId: "sub-qopm-adm", topicName: "Atos Administrativos", selectedLetter: "A" as const, correctLetter: "A" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 65, answeredAt: daysAgoIso(2, 18, 50) },
+    { id: "ua-12", questionId: qPort1, subjectId: "sub-qopm-port", topicName: "Regência, Crase e Concordância", selectedLetter: "B" as const, correctLetter: "B" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 70, answeredAt: daysAgoIso(2, 19, 10) },
+    { id: "ua-13", questionId: qRlm1, subjectId: "sub-qopm-rlm", topicName: "Lógica Proposicional, Equivalências e Negações", selectedLetter: "C" as const, correctLetter: "A" as const, isCorrect: false, hadDifficulty: true, timeSpentSeconds: 145, answeredAt: daysAgoIso(1, 20, 0) },
+    { id: "ua-14", questionId: qDh1, subjectId: "sub-qopm-dh", topicName: "Sistema Interamericano e Regras de Uso da Força", selectedLetter: "A" as const, correctLetter: "A" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 90, answeredAt: daysAgoIso(1, 20, 20) },
+    { id: "ua-15", questionId: qPenal2, subjectId: "sub-qopm-penal", topicName: "Crimes contra a Administração Pública", selectedLetter: "C" as const, correctLetter: "C" as const, isCorrect: true, hadDifficulty: false, timeSpentSeconds: 60, answeredAt: daysAgoIso(0, 9, 15) },
   ];
 
   return {
@@ -104,15 +122,16 @@ export function createSeedDatabase(): AppDatabase {
     exams: SEED_EXAMS,
     questions: allQuestions,
     userAnswers: rawAnswers.map((a) => {
+      const qObj = allQuestions.find((q) => q.id === a.questionId);
       const meta = QUESTION_CANONICAL_ENRICHMENT[a.questionId];
       return {
         ...a,
         userId,
         contestId: "contest-pmpe-qopm",
-        canonicalSubjectId: meta?.canonicalSubjectId,
-        canonicalTopicId: meta?.canonicalTopicId,
-        canonicalSubtopicId: meta?.canonicalSubtopicId,
-        subtopicName: meta?.subtopicName,
+        canonicalSubjectId: qObj?.canonicalSubjectId ?? meta?.canonicalSubjectId,
+        canonicalTopicId: qObj?.canonicalTopicId ?? meta?.canonicalTopicId,
+        canonicalSubtopicId: qObj?.canonicalSubtopicId ?? meta?.canonicalSubtopicId,
+        subtopicName: qObj?.subtopicName ?? meta?.subtopicName,
       };
     }),
     errorRecords: [
@@ -831,6 +850,7 @@ export function createSeedDatabase(): AppDatabase {
       canonicalSubtopicId: undefined,
       topicName: "Teoria da Pena",
     },
+    savedFilterPresets: [],
     aiChatHistory: [],
     aiSettings: {
       mode: "local_grounded",
@@ -918,48 +938,65 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     return [...existing, ...defaults.filter((d) => !seen.has(d.id))];
   };
 
+  // Garante campo `area` em todos os concursos e novas bancas (FCC, Vunesp)
+  const seedContestMap = new Map(SEED_CONTESTS.map((c) => [c.id, c]));
+  const mergedContests = mergeById(
+    (raw.contests ?? seed.contests).map((c) => ({
+      ...c,
+      area: c.area ?? seedContestMap.get(c.id)?.area ?? "policia_militar",
+    })),
+    seed.contests
+  );
+  const mergedExamBoards = mergeById(raw.examBoards, seed.examBoards);
+
+  // Substitui provas legadas de referência estatística pelo catálogo oficial verificado (14 provas reais),
+  // preservando provas customizadas importadas pela estudante!
+  const LEGACY_UNVERIFIED_EXAM_IDS = new Set([
+    "exam-cbmpe-2024",
+    "exam-pmdf-2023",
+    "exam-pmgo-2022",
+    "exam-pmes-2022",
+    "exam-pcpe-2024",
+    "exam-oab-41",
+  ]);
+  const seedExamIds = new Set(seed.exams.map((e) => e.id));
+  const customExams = (raw.exams ?? []).filter(
+    (e) => !LEGACY_UNVERIFIED_EXAM_IDS.has(e.id) && !seedExamIds.has(e.id)
+  );
+  const mergedExams = [
+    ...seed.exams,
+    ...customExams.map((e) => ({
+      ...e,
+      area: e.area ?? seedContestMap.get(e.contestId)?.area ?? "policia_militar",
+    })),
+  ];
+
   const mergedCanonicalSubjects = mergeById(raw.canonicalSubjects, seed.canonicalSubjects);
   const mergedCanonicalTopics = mergeById(raw.canonicalTopics, seed.canonicalTopics);
   const mergedCanonicalSubtopics = mergeById(raw.canonicalSubtopics, seed.canonicalSubtopics);
   const mergedEquivalences = mergeById(raw.editalEquivalences, seed.editalEquivalences);
   const mergedTopics = mergeById(raw.topics, seed.topics);
-  const mergedExams = mergeById(raw.exams, seed.exams);
 
-  // Enriquece classificações existentes com dados do Radar Militar AOCP sem perder edições manuais
-  const seedClsMap = new Map(seed.questionClassifications.map((c) => [c.id, c]));
-  const baseClassifications = (raw.questionClassifications?.length
-    ? raw.questionClassifications
-    : seed.questionClassifications
-  ).map((c) => {
-    const seedMatch = seedClsMap.get(c.id);
-    if (!seedMatch) return c;
-    return {
-      ...seedMatch,
-      ...c,
-      canonicalTopicId: c.canonicalTopicId ?? seedMatch.canonicalTopicId,
-      lastExamQuestionCount: c.lastExamQuestionCount ?? seedMatch.lastExamQuestionCount,
-      militaryAocpExamsPresent: c.militaryAocpExamsPresent ?? seedMatch.militaryAocpExamsPresent,
-      militaryAocpExamsTotal: c.militaryAocpExamsTotal ?? seedMatch.militaryAocpExamsTotal,
-      militaryAocpQuestionCount: c.militaryAocpQuestionCount ?? seedMatch.militaryAocpQuestionCount,
-      militaryAocpChanceLevel: c.militaryAocpChanceLevel ?? seedMatch.militaryAocpChanceLevel,
-      militaryExamsList: c.militaryExamsList ?? seedMatch.militaryExamsList,
-      isMilitaryAocpFocus: c.isMilitaryAocpFocus ?? seedMatch.isMilitaryAocpFocus,
-    };
-  });
-  const mergedClassifications = mergeById(baseClassifications, seed.questionClassifications);
+  // Preserva apenas validações manuais reais da usuária (descarta matriz estática legada cls-1..cls-38)
+  const mergedClassifications = (raw.questionClassifications ?? []).filter(
+    (c) => c.manuallyVerified && !/^cls-\d+$/.test(c.id)
+  );
 
   return {
     ...seed,
     ...raw,
     user: rawUser ? { ...seed.user, ...rawUser } : seed.user,
     isAuthenticated: false,
-    version: 2,
+    version: 3,
     themeMode: raw.themeMode ?? "light",
     aiSettings: {
       mode: raw.aiSettings?.mode === "backend_edge" ? "backend_edge" : "local_grounded",
       model: raw.aiSettings?.model || "gemini-2.5-flash",
     },
     aiChatHistory: Array.isArray(raw.aiChatHistory) ? raw.aiChatHistory : [],
+    savedFilterPresets: Array.isArray(raw.savedFilterPresets) ? raw.savedFilterPresets : [],
+    examBoards: mergedExamBoards,
+    contests: mergedContests,
     canonicalSubjects: mergedCanonicalSubjects,
     canonicalTopics: mergedCanonicalTopics,
     canonicalSubtopics: mergedCanonicalSubtopics,

@@ -1,9 +1,14 @@
-import { Question } from "@/types/domain";
+import { ExamArea, Question } from "@/types/domain";
+import { SEED_QUESTIONS } from "./seedQuestions";
 
 /**
- * Metadados canônicos (Disciplina -> Assunto -> Subassunto) e estilo de formulação
- * para enriquecer as questões originais sem perder nenhum dado existente.
+ * REGRA ABSOLUTA DE PROCEDÊNCIA (v4.0):
+ * ZERO questões geradas por Inteligência Artificial.
+ * Todas as questões oficiais residem em `SEED_QUESTIONS` (14 provas oficiais reais verificadas
+ * contra os respectivos gabaritos definitivos).
  */
+export const SEED_AOCP_CROSS_CONTEST_QUESTIONS: Question[] = [];
+
 export const QUESTION_CANONICAL_ENRICHMENT: Record<
   string,
   {
@@ -16,1010 +21,134 @@ export const QUESTION_CANONICAL_ENRICHMENT: Record<
     isMilitaryExam?: boolean;
     styleTags: string[];
   }
-> = {
-  "q-qopm-001": {
-    canonicalSubjectId: "csub-const",
-    canonicalTopicId: "ctop-const-dirfund",
-    canonicalSubtopicId: "csubtop-const-domicilio",
-    subtopicName: "Inviolabilidade domiciliar e garantias na prisão",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    isMilitaryExam: true,
-    styleTags: ["Jurisprudência STF/STJ", "Literalidade de lei seca", "Pegadinha de exceção"],
-  },
-  "q-qopm-002": {
-    canonicalSubjectId: "csub-const",
-    canonicalTopicId: "ctop-const-segpub",
-    canonicalSubtopicId: "csubtop-const-pm",
-    subtopicName: "Polícia ostensiva, preservação da ordem e subordinação",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Literalidade de lei seca", "Competência constitucional"],
-  },
-  "q-qopm-003": {
-    canonicalSubjectId: "csub-penalmil",
-    canonicalTopicId: "ctop-pmil-crime",
-    canonicalSubtopicId: "csubtop-pmil-jme",
-    subtopicName: "Competência da JME e crime militar por extensão",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Jurisprudência STF/STJ", "Pegadinha de exceção", "Atualização legislativa"],
-  },
-  "q-qopm-004": {
-    canonicalSubjectId: "csub-penalmil",
-    canonicalTopicId: "ctop-pmil-ipm",
-    canonicalSubtopicId: "csubtop-pmil-prazos",
-    subtopicName: "Prazos de conclusão e condução do IPM",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Diferenciação de prazos", "Literalidade de lei seca"],
-  },
-  "q-qopm-005": {
-    canonicalSubjectId: "csub-adm",
-    canonicalTopicId: "ctop-adm-poderes",
-    canonicalSubtopicId: "csubtop-adm-policia",
-    subtopicName: "Atributos e delegação do poder de polícia",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Doutrina clássica", "Jurisprudência STF/STJ"],
-  },
-  "q-qopm-006": {
-    canonicalSubjectId: "csub-legext",
-    canonicalTopicId: "ctop-leg-estatuto",
-    canonicalSubtopicId: "csubtop-leg-hierarquia",
-    subtopicName: "Hierarquia, posto, graduação e agregação",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Literalidade de lei seca", "Inversão de conceitos"],
-  },
-  "q-qopm-007": {
-    canonicalSubjectId: "csub-legext",
-    canonicalTopicId: "ctop-leg-abuso",
-    canonicalSubtopicId: "csubtop-leg-dolo-efeitos",
-    subtopicName: "Finalidade específica e efeitos da condenação",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Literalidade de lei seca", "Atualização legislativa", "Pegadinha de exceção"],
-  },
-  "q-qopm-008": {
-    canonicalSubjectId: "csub-penal",
-    canonicalTopicId: "ctop-penal-fato",
-    canonicalSubtopicId: "csubtop-penal-legitima",
-    subtopicName: "Legítima defesa e estrito cumprimento do dever legal",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Caso prático policial", "Atualização legislativa", "Literalidade de lei seca"],
-  },
-  "q-qopm-009": {
-    canonicalSubjectId: "csub-procpenal",
-    canonicalTopicId: "ctop-pp-prisao",
-    canonicalSubtopicId: "csubtop-pp-flagrante",
-    subtopicName: "Flagrante, preventiva e audiência de custódia",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Atualização legislativa", "Diferenciação de prazos", "Jurisprudência STF/STJ"],
-  },
-  "q-qopm-010": {
-    canonicalSubjectId: "csub-procpenal",
-    canonicalTopicId: "ctop-pp-inquerito",
-    canonicalSubtopicId: "csubtop-pp-custodia",
-    subtopicName: "Características do IP e etapas da cadeia de custódia",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Literalidade de lei seca", "Atualização legislativa"],
-  },
-  "q-qopm-011": {
-    canonicalSubjectId: "csub-adm",
-    canonicalTopicId: "ctop-adm-atos",
-    canonicalSubtopicId: "csubtop-adm-extincao",
-    subtopicName: "Anulação, revogação e Súmula 473 STF",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Jurisprudência STF/STJ", "Inversão de conceitos"],
-  },
-  "q-qopm-012": {
-    canonicalSubjectId: "csub-port",
-    canonicalTopicId: "ctop-port-crase",
-    canonicalSubtopicId: "csubtop-port-crase-casos",
-    subtopicName: "Casos obrigatórios, facultativos e proibitivos de crase",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Norma culta e exceções"],
-  },
-  "q-qopm-013": {
-    canonicalSubjectId: "csub-rlm",
-    canonicalTopicId: "ctop-rlm-prop",
-    canonicalSubtopicId: "csubtop-rlm-condicional",
-    subtopicName: "Negação e equivalências da condicional (P → Q)",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Inversão de conceitos", "Pegadinha de comando"],
-  },
-  "q-qopm-014": {
-    canonicalSubjectId: "csub-dh",
-    canonicalTopicId: "ctop-dh-conv",
-    canonicalSubtopicId: "csubtop-dh-sanjose",
-    subtopicName: "Pacto de San José, supralegalidade e uso da força",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Jurisprudência STF/STJ", "Tratados internacionais"],
-  },
-  "q-qopm-015": {
-    canonicalSubjectId: "csub-penal",
-    canonicalTopicId: "ctop-penal-adm",
-    canonicalSubtopicId: "csubtop-penal-concussao",
-    subtopicName: "Peculato, concussão e corrupção passiva",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Caso prático policial", "Inversão de conceitos"],
-  },
-  "q-qopm-016": {
-    canonicalSubjectId: "csub-penalmil",
-    canonicalTopicId: "ctop-pmil-hier",
-    canonicalSubtopicId: "csubtop-pmil-motim",
-    subtopicName: "Motim, revolta e deserção",
-    originContestName: "PMPE — Oficial Combatente",
-    originPositionName: "Oficial Combatente (QOPM)",
-    styleTags: ["Literalidade de lei seca", "Inversão de conceitos"],
-  },
-  "q-sd-001": {
-    canonicalSubjectId: "csub-histpe",
-    canonicalTopicId: "ctop-sd-hist",
-    originContestName: "PMPE — Soldado",
-    originPositionName: "Soldado PM (QPMP)",
-    styleTags: ["Contexto histórico regional"],
-  },
-  "q-pcpe-001": {
-    canonicalSubjectId: "csub-procpenal",
-    canonicalTopicId: "ctop-pp-inquerito",
-    canonicalSubtopicId: "csubtop-pp-custodia",
-    subtopicName: "Características do IP e etapas da cadeia de custódia",
-    originContestName: "PCPE — Polícia Civil de PE",
-    originPositionName: "Agente de Polícia Civil",
-    styleTags: ["Doutrina clássica", "Jurisprudência STF/STJ"],
-  },
-  "q-pppe-001": {
-    canonicalSubjectId: "csub-lep",
-    canonicalTopicId: "ctop-pppe-lep",
-    originContestName: "PPPE — Polícia Penal de PE",
-    originPositionName: "Policial Penal",
-    styleTags: ["Literalidade de lei seca", "Diferenciação de prazos"],
-  },
-  "q-oab-001": {
-    canonicalSubjectId: "csub-etica",
-    canonicalTopicId: "ctop-oab-etica",
-    originContestName: "OAB/PE — Exame de Ordem",
-    originPositionName: "Advogado (1ª Fase)",
-    styleTags: ["Literalidade de lei seca", "Pegadinha de exceção"],
-  },
-};
+> = {};
+
+const LEGACY_SYNTHETIC_QUESTION_RE =
+  /^(q-qopm-\d{3}|q-sd-\d{3}|q-pcpe-\d{3}|q-pppe-\d{3}|q-oab-\d{3}|q-aocp-(?:ext|mil)-\d{3})$/;
+
+export function isLegacyOrAiQuestion(q: Partial<Question>): boolean {
+  if (!q) return true;
+  if (q.provenance === "ai_generated") return true;
+  if (q.id && LEGACY_SYNTHETIC_QUESTION_RE.test(q.id)) return true;
+  if (q.code && /^(AOCP-MOD|AOCP-MIL)-/i.test(q.code)) return true;
+  if (typeof q.statement === "string" && /\[Item modelo|Gerado por IA\]/i.test(q.statement)) {
+    return true;
+  }
+  return false;
+}
+
+export function inferQuestionArea(q: Partial<Question>): ExamArea {
+  if (
+    q.area === "policia_militar" ||
+    q.area === "policia_civil" ||
+    q.area === "policia_penal" ||
+    q.area === "oab"
+  ) {
+    return q.area;
+  }
+  if (q.contestId === "contest-pcpe") return "policia_civil";
+  if (q.contestId === "contest-pppe") return "policia_penal";
+  if (q.contestId === "contest-oab-pe") return "oab";
+  if (q.contestId === "contest-pmpe-qopm" || q.contestId === "contest-pmpe-sd") {
+    return "policia_militar";
+  }
+  if (q.isMilitaryExam) return "policia_militar";
+  const text = `${q.originContestName ?? ""} ${q.originLabel ?? ""}`;
+  if (/\b(pcpe|pc-|polícia civil)\b/i.test(text)) return "policia_civil";
+  if (/\b(pppe|seres|polícia penal|policial penal)\b/i.test(text)) return "policia_penal";
+  if (/\b(oab|exame de ordem)\b/i.test(text)) return "oab";
+  return "policia_militar";
+}
+
+export const SEED_QUESTION_ID_SET = new Set(SEED_QUESTIONS.map((q) => q.id));
 
 /**
- * Questões adicionais no perfil da banca Instituto AOCP abrangendo outros concursos e anos
- * para treinar 100% do edital da PMPE Oficial (incluindo Teoria da Pena, Dosimetria da Pena,
- * Concurso de Pessoas, Lei 14.133/21, Remédios Constitucionais etc.).
- *
- * INTEGRIDADE (Seção 4): Todas estas questões são identificadas EXPLICITAMENTE como
- * `provenance: "ai_generated"` (itens modelo estilo AOCP com fundamentação legal conferida),
- * jamais fabricando enunciados oficiais protegidos por direitos autorais.
- * Provas oficiais reais em PDF podem ser importadas em Provas & Gabaritos com procedência "Oficial".
+ * Reconstrói o catálogo completo de questões reais (SEED_QUESTIONS) mesclando
+ * favoritos, flags de revisão, alterações administrativas e questões oficiais
+ * importadas manualmente pela estudante, removendo qualquer item sintético ou gerado por IA.
  */
-export const SEED_AOCP_CROSS_CONTEST_QUESTIONS: Question[] = [
-  {
-    id: "q-aocp-ext-001",
-    code: "AOCP-MOD-001",
-    contestId: "contest-pcpe",
-    positionId: "pos-agente-pcpe",
-    examBoardId: "board-aocp",
-    subjectId: "sub-pcpe-penal",
-    topicId: "top-penal-teoria-pena",
-    topicName: "Teoria da Pena",
-    canonicalSubjectId: "csub-penal",
-    canonicalTopicId: "ctop-penal-teoria-pena",
-    canonicalSubtopicId: "csubtop-penal-especies",
-    subtopicName: "Espécies de pena",
-    originContestName: "PC-ES (Modelo estilo AOCP)",
-    originPositionName: "Investigador de Polícia",
-    styleTags: ["Literalidade de lei seca", "Inversão de conceitos"],
-    year: 2022,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP · Gerado por IA] Conforme o art. 32 e seguintes do Código Penal brasileiro, no tocante às espécies de pena e ao regime inicial de cumprimento de pena privativa de liberdade, assinale a alternativa CORRETA:",
-    alternatives: [
-      {
-        letter: "A",
-        content:
-          "As penas previstas no art. 32 do Código Penal compreendem exclusivamente as privativas de liberdade e a pena de multa.",
-        commentary: "Incorreta. O art. 32 do CP prevê três espécies: I - privativas de liberdade; II - restritivas de direitos; III - de multa.",
-      },
-      {
-        letter: "B",
-        content:
-          "A pena de reclusão deve ser cumprida em regime fechado, semiaberto ou aberto; já a de detenção, em regime semiaberto ou aberto, salvo necessidade de transferência a regime fechado.",
-        commentary: "Correta! Literalidade exata do art. 33, caput, do Código Penal.",
-      },
-      {
-        letter: "C",
-        content:
-          "O condenado não reincidente, cuja pena seja igual ou inferior a 4 anos, cumprirá obrigatoriamente o início da pena em regime fechado se o crime for de reclusão.",
-        commentary: "Incorreta. Pelo art. 33, § 2º, 'c', do CP, o não reincidente com pena igual ou inferior a 4 anos poderá, desde o início, cumpri-la em regime aberto.",
-      },
-      {
-        letter: "D",
-        content:
-          "A prestação pecuniária e a prestação de serviços à comunidade são classificadas como penas acessórias, e não restritivas de direitos.",
-        commentary: "Incorreta. São penas restritivas de direitos (art. 43, I e IV, do CP).",
-      },
-      {
-        letter: "E",
-        content:
-          "A pena de detenção admite fixação inicial direta em regime fechado quando o réu for primário.",
-        commentary: "Incorreta. A pena de detenção nunca inicia em regime fechado (art. 33, caput, CP), admitindo apenas regressão posterior.",
-      },
-    ],
-    answerKey: {
-      questionId: "q-aocp-ext-001",
-      correctLetter: "B",
-      explanation:
-        "O art. 33, caput, do Código Penal estabelece a diferença clássica cobrada em concursos policiais: reclusão admite regime inicial fechado, semiaberto ou aberto; detenção admite apenas semiaberto ou aberto inicialmente (salvo transferência/regressão posterior a regime fechado).",
-      legalReference: "Código Penal, arts. 32, 33 (caput e § 2º) e 43.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo estilo AOCP (Gerado por IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PC-ES · Investigador · Estilo AOCP · 2022 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar os arts. 32, 33 e 43 do CP e as Súmulas 269, 718 e 719 do STJ/STF.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-ext-002",
-    code: "AOCP-MOD-002",
-    contestId: "contest-oab-pe",
-    positionId: "pos-oab",
-    examBoardId: "board-aocp",
-    subjectId: "sub-oab-penal",
-    topicId: "top-penal-teoria-pena",
-    topicName: "Teoria da Pena",
-    canonicalSubjectId: "csub-penal",
-    canonicalTopicId: "ctop-penal-teoria-pena",
-    canonicalSubtopicId: "csubtop-penal-dosimetria",
-    subtopicName: "Dosimetria da pena",
-    originContestName: "PC-GO (Modelo estilo AOCP)",
-    originPositionName: "Delegado de Polícia",
-    styleTags: ["Jurisprudência STF/STJ", "Literalidade de lei seca", "Pegadinha de exceção"],
-    year: 2023,
-    difficulty: "dificil",
-    statement:
-      "[Item modelo estilo Instituto AOCP · Gerado por IA] Sobre a dosimetria da pena pelo critério trifásico previsto no art. 68 do Código Penal e a jurisprudência sumulada do STJ, assinale a alternativa CORRETA:",
-    alternatives: [
-      {
-        letter: "A",
-        content:
-          "Na segunda fase da dosimetria (circunstâncias agravantes e atenuantes), a incidência de circunstância atenuante pode conduzir à redução da pena abaixo do mínimo legal.",
-        commentary: "Incorreta! Súmula 231 do STJ: 'A incidência da circunstância atenuante não pode conduzir à redução da pena abaixo do mínimo legal.'",
-      },
-      {
-        letter: "B",
-        content:
-          "A pena-base é fixada na primeira fase com base nas circunstâncias judiciais do art. 59 do CP; na segunda fase aplicam-se agravantes e atenuantes (sem ultrapassar os limites legais); e na terceira fase incidem causas de aumento e de diminuição, que podem levar a pena aquém do mínimo ou além do máximo legal.",
-        commentary: "Correta! Descreve com precisão o critério trifásico de Nelson Hungria (art. 68 do CP) e a Súmula 231 do STJ.",
-      },
-      {
-        letter: "C",
-        content:
-          "Inquéritos policiais e ações penais em curso podem ser utilizados para agravar a pena-base a título de maus antecedentes.",
-        commentary: "Incorreta! Súmula 444 do STJ proíbe expressamente o uso de inquéritos e ações penais em curso para agravar a pena-base.",
-      },
-      {
-        letter: "D",
-        content:
-          "As qualificadoras são aplicadas exclusivamente na terceira fase da dosimetria da pena.",
-        commentary: "Incorreta. As qualificadoras alteram os próprios limites abstratos mínimo e máximo da pena antes da primeira fase.",
-      },
-      {
-        letter: "E",
-        content:
-          "Na segunda fase, as causas de aumento e diminuição prevalecem sobre as circunstâncias judiciais.",
-        commentary: "Incorreta. Causas de aumento e diminuição (majorantes e minorantes) são analisadas apenas na TERCEIRA fase (art. 68 do CP).",
-      },
-    ],
-    answerKey: {
-      questionId: "q-aocp-ext-002",
-      correctLetter: "B",
-      explanation:
-        "O art. 68 do Código Penal consagra o sistema trifásico: 1ª fase — circunstâncias judiciais (art. 59); 2ª fase — agravantes e atenuantes (arts. 61–66), respeitados os limites mínimo e máximo em abstrato (Súmula 231 STJ); 3ª fase — causas de aumento e diminuição, únicas capazes de levar a pena abaixo do mínimo ou acima do máximo legal.",
-      legalReference: "Código Penal, arts. 59 e 68; Súmulas 231 e 444 do STJ.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo estilo AOCP (Gerado por IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PC-GO · Delegado · Estilo AOCP · 2023 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar art. 59, art. 68 do CP e Súmulas 231, 444 e 545 do STJ.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-ext-003",
-    code: "AOCP-MOD-003",
-    contestId: "contest-pppe",
-    positionId: "pos-pppe",
-    examBoardId: "board-aocp",
-    subjectId: "sub-pppe-penal",
-    topicId: "top-penal-teoria-pena",
-    topicName: "Teoria da Pena",
-    canonicalSubjectId: "csub-penal",
-    canonicalTopicId: "ctop-penal-teoria-pena",
-    canonicalSubtopicId: "csubtop-penal-aplicacao",
-    subtopicName: "Aplicação da pena",
-    originContestName: "SEAPE-DF (Modelo estilo AOCP)",
-    originPositionName: "Policial Penal",
-    styleTags: ["Literalidade de lei seca", "Pegadinha de exceção"],
-    year: 2022,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP · Gerado por IA] Com fundamento no art. 44 do Código Penal, acerca da substituição da pena privativa de liberdade por restritiva de direitos, assinale a alternativa CORRETA:",
-    alternatives: [
-      {
-        letter: "A",
-        content:
-          "É cabível nos crimes culposos apenas se a pena aplicada não exceder 4 anos.",
-        commentary: "Incorreta. Nos crimes culposos, a substituição é cabível QUALQUER que seja a pena aplicada (art. 44, I, parte final, do CP).",
-      },
-      {
-        letter: "B",
-        content:
-          "Exige, nos crimes dolosos, pena privativa de liberdade não superior a 4 anos e crime cometido sem violência ou grave ameaça à pessoa, além de não ser o réu reincidente em crime doloso (salvo exceção do § 3º) e circunstâncias favoráveis.",
-        commentary: "Correta! Resume fielmente os incisos I, II e III do art. 44 do Código Penal.",
-      },
-      {
-        letter: "C",
-        content:
-          "É expressamente permitida no crime de roubo simples com emprego de grave ameaça quando a pena ficar em 4 anos.",
-        commentary: "Incorreta. O art. 44, I, veda a substituição em crimes dolosos cometidos com violência ou grave ameaça à pessoa.",
-      },
-      {
-        letter: "D",
-        content:
-          "Se a condenação for igual ou inferior a 1 ano, a substituição exige obrigatoriamente duas penas restritivas de direitos cumuladas.",
-        commentary: "Incorreta. Pelo art. 44, § 2º, condenação igual ou inferior a 1 ano substitui por multa OU por UMA restritiva de direitos.",
-      },
-      {
-        letter: "E",
-        content:
-          "A reincidência em crime culposo impede de forma absoluta a substituição.",
-        commentary: "Incorreta. O art. 44, II, refere-se apenas à reincidência em crime DOLOSO.",
-      },
-    ],
-    answerKey: {
-      questionId: "q-aocp-ext-003",
-      correctLetter: "B",
-      explanation:
-        "Nos termos do art. 44 do CP, as penas restritivas de direitos substituem as privativas de liberdade quando: (I) pena não superior a 4 anos em crime doloso sem violência ou grave ameaça, ou qualquer pena em crime culposo; (II) réu não reincidente em crime doloso (ressalvado o § 3º); e (III) culpabilidade, antecedentes, conduta social e personalidade indicarem ser suficiente a substituição.",
-      legalReference: "Código Penal, art. 44, incisos I a III e §§ 2º e 3º.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo estilo AOCP (Gerado por IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "SEAPE-DF · Policial Penal · Estilo AOCP · 2022 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar art. 44 do CP e diferenciar substituição (art. 44) de sursis (art. 77).",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-ext-004",
-    code: "AOCP-MOD-004",
-    contestId: "contest-pcpe",
-    positionId: "pos-agente-pcpe",
-    examBoardId: "board-aocp",
-    subjectId: "sub-pcpe-penal",
-    topicId: "top-penal-concurso",
-    topicName: "Concurso de Pessoas",
-    canonicalSubjectId: "csub-penal",
-    canonicalTopicId: "ctop-penal-concurso",
-    canonicalSubtopicId: "csubtop-penal-comunicabilidade",
-    subtopicName: "Comunicabilidade das circunstâncias (Art. 30 CP)",
-    originContestName: "PC-GO (Modelo estilo AOCP)",
-    originPositionName: "Agente de Polícia",
-    styleTags: ["Caso prático policial", "Literalidade de lei seca"],
-    year: 2023,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP · Gerado por IA] Um particular auxilia dolosamente um servidor público a subtrair computador pertencente à repartição pública, sabendo plenamente da condição funcional do comparsa. À luz do art. 30 do Código Penal (Concurso de Pessoas), assinale a opção CORRETA:",
-    alternatives: [
-      {
-        letter: "A",
-        content:
-          "O particular responde por furto simples, pois a condição de funcionário público nunca se comunica a quem não ocupa cargo público.",
-        commentary: "Incorreta. A condição de funcionário público é ELEMENTAR do crime de peculato (art. 312 CP) e comunica-se ao particular que dela tem ciência (art. 30 CP).",
-      },
-      {
-        letter: "B",
-        content:
-          "Não se comunicam as circunstâncias e as condições de caráter pessoal, salvo quando elementares do crime; logo, o particular responde pelo crime de peculato em concurso de pessoas.",
-        commentary: "Correta! Aplicação direta do art. 30 do Código Penal — questão clássica em concursos policiais da AOCP.",
-      },
-      {
-        letter: "C",
-        content:
-          "Todas as circunstâncias subjetivas, como a reincidência de um dos agentes, comunicam-se automaticamente aos demais coautores.",
-        commentary: "Incorreta. A reincidência é circunstância de caráter pessoal NÃO elementar, portanto não se comunica.",
-      },
-      {
-        letter: "D",
-        content:
-          "O Código Penal adota como regra a teoria pluralista, punindo cada agente por um crime autônomo distinto.",
-        commentary: "Incorreta. O art. 29 adota como regra a teoria MONISTA (ou unitária): quem, de qualquer modo, concorre para o crime incide nas penas a este cominadas, na medida de sua culpabilidade.",
-      },
-      {
-        letter: "E",
-        content:
-          "Se a participação do particular for de menor importância, a pena deverá ser aumentada de um sexto a um terço.",
-        commentary: "Incorreta. Na participação de menor importância (art. 29, § 1º), a pena pode ser DIMINUÍDA de 1/6 a 1/3.",
-      },
-    ],
-    answerKey: {
-      questionId: "q-aocp-ext-004",
-      correctLetter: "B",
-      explanation:
-        "Pelo art. 30 do Código Penal, não se comunicam as circunstâncias e as condições de caráter pessoal, SALVO quando elementares do crime. Como ser funcionário público é elementar do peculato e o particular conhecia essa condição, ambos respondem por peculato.",
-      legalReference: "Código Penal, arts. 29 (caput e § 1º), 30 e 312.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo estilo AOCP (Gerado por IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PC-GO · Agente · Estilo AOCP · 2023 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar arts. 29 a 31 do CP (teoria monista, cooperação dolosamente distinta e comunicabilidade).",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-ext-005",
-    code: "AOCP-MOD-005",
-    contestId: "contest-pmpe-qopm",
-    positionId: "pos-qopm",
-    examBoardId: "board-aocp",
-    subjectId: "sub-qopm-adm",
-    topicId: "top-adm-licitacoes",
-    topicName: "Nova Lei de Licitações e Contratos (Lei nº 14.133/2021)",
-    canonicalSubjectId: "csub-adm",
-    canonicalTopicId: "ctop-adm-licitacoes",
-    canonicalSubtopicId: "csubtop-adm-dispensa",
-    subtopicName: "Modalidades e contratação direta (Lei nº 14.133/21)",
-    originContestName: "PM-GO (Modelo estilo AOCP)",
-    originPositionName: "Oficial Combatente (QOPM)",
-    isMilitaryExam: true,
-    styleTags: ["Atualização legislativa", "Literalidade de lei seca", "Pegadinha de exceção"],
-    year: 2022,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP · Gerado por IA] Nos termos da Nova Lei de Licitações e Contratos Administrativos (Lei nº 14.133/2021), assinale a alternativa que apresenta APENAS modalidades de licitação atualmente previstas no art. 28:",
-    alternatives: [
-      {
-        letter: "A",
-        content: "Pregão, concorrência, concurso, leilão e diálogo competitivo.",
-        commentary: "Correta! Literalidade integral do art. 28 da Lei nº 14.133/2021 (extinguiu tomada de preços e convite e criou o diálogo competitivo).",
-      },
-      {
-        letter: "B",
-        content: "Concorrência, tomada de preços, convite, concurso e leilão.",
-        commentary: "Incorreta. Tomada de preços e convite pertenciam à revogada Lei nº 8.666/1993.",
-      },
-      {
-        letter: "C",
-        content: "Pregão, convite, leilão, diálogo competitivo e dispensa.",
-        commentary: "Incorreta. Convite foi extinto e dispensa é hipótese de contratação direta, não modalidade de licitação.",
-      },
-      {
-        letter: "D",
-        content: "Concorrência, pregão, credenciamento, leilão e registro de preços.",
-        commentary: "Incorreta. Credenciamento e sistema de registro de preços são procedimentos auxiliares (art. 78), não modalidades.",
-      },
-      {
-        letter: "E",
-        content: "Pregão, concorrência, inexigibilidade, concurso e diálogo competitivo.",
-        commentary: "Incorreta. Inexigibilidade é contratação direta (art. 74), não modalidade licitatória.",
-      },
-    ],
-    answerKey: {
-      questionId: "q-aocp-ext-005",
-      correctLetter: "A",
-      explanation:
-        "O art. 28 da Lei nº 14.133/2021 elenca exatamente cinco modalidades de licitação: pregão, concorrência, concurso, leilão e diálogo competitivo. Tomada de preços e convite foram extintos; credenciamento e SRP são procedimentos auxiliares.",
-      legalReference: "Lei nº 14.133/2021, arts. 28, 74, 75 e 78.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo estilo AOCP (Gerado por IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PM-GO · Oficial · Estilo AOCP · 2022 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Memorizar as 5 modalidades (art. 28) e diferenciá-las dos procedimentos auxiliares (art. 78) da Lei 14.133/21.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-ext-006",
-    code: "AOCP-MOD-006",
-    contestId: "contest-pcpe",
-    positionId: "pos-agente-pcpe",
-    examBoardId: "board-aocp",
-    subjectId: "sub-pcpe-const",
-    topicId: "top-const-dirfund",
-    topicName: "Direitos e Garantias Fundamentais (Art. 5º)",
-    canonicalSubjectId: "csub-const",
-    canonicalTopicId: "ctop-const-dirfund",
-    canonicalSubtopicId: "csubtop-const-remedios",
-    subtopicName: "Remédios constitucionais (HC, MS, HD, MI, Ação Popular)",
-    originContestName: "ITEP-RN (Modelo estilo AOCP)",
-    originPositionName: "Perito Criminal",
-    styleTags: ["Literalidade de lei seca", "Inversão de conceitos"],
-    year: 2021,
-    difficulty: "facil",
-    statement:
-      "[Item modelo estilo Instituto AOCP · Gerado por IA] Conforme o art. 5º da Constituição Federal de 1988, qual remédio constitucional é cabível para assegurar o conhecimento de informações relativas à pessoa do impetrante, constantes de registros ou bancos de dados de entidades governamentais ou de caráter público?",
-    alternatives: [
-      { letter: "A", content: "Mandado de Injunção.", commentary: "Incorreta. Mandado de Injunção (art. 5º, LXXI) destina-se à falta de norma regulamentadora que inviabilize o exercício de direitos constitucionais." },
-      { letter: "B", content: "Habeas Corpus.", commentary: "Incorreta. Habeas Corpus (art. 5º, LXVIII) tutela a liberdade de locomoção." },
-      {
-        letter: "C",
-        content: "Habeas Data.",
-        commentary: "Correta! Literalidade do art. 5º, LXXII, alínea 'a', da CF/88 (além de retificação de dados, alínea 'b').",
-      },
-      { letter: "D", content: "Ação Popular.", commentary: "Incorreta. Ação Popular (art. 5º, LXXIII) visa anular ato lesivo ao patrimônio público, moralidade administrativa, meio ambiente e patrimônio histórico." },
-      { letter: "E", content: "Mandado de Segurança Coletivo.", commentary: "Incorreta. Mandado de Segurança protege direito líquido e certo não amparado por habeas corpus ou habeas data (caráter residual)." },
-    ],
-    answerKey: {
-      questionId: "q-aocp-ext-006",
-      correctLetter: "C",
-      explanation:
-        "O art. 5º, LXXII, da CF/88 prevê o Habeas Data para assegurar o conhecimento de informações relativas à pessoa do impetrante em bancos de dados governamentais ou de caráter público e para a retificação de dados (exige prévia recusa administrativa conforme Súmula 2 do STJ).",
-      legalReference: "CF/88, art. 5º, LXVIII a LXXIII; Súmula 2 do STJ.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo estilo AOCP (Gerado por IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "ITEP-RN · Perito · Estilo AOCP · 2021 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar legitimados, gratuidade (art. 5º, LXXVII) e objeto dos 5 remédios constitucionais.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-ext-007",
-    code: "AOCP-MOD-007",
-    contestId: "contest-pcpe",
-    positionId: "pos-agente-pcpe",
-    examBoardId: "board-aocp",
-    subjectId: "sub-pcpe-procpenal",
-    topicId: "top-pp-prisao",
-    topicName: "Prisões, Flagrante e Medidas Cautelares",
-    canonicalSubjectId: "csub-procpenal",
-    canonicalTopicId: "ctop-pp-prisao",
-    canonicalSubtopicId: "csubtop-pp-flagrante",
-    subtopicName: "Flagrante, preventiva e audiência de custódia",
-    originContestName: "PC-PA (Modelo estilo AOCP)",
-    originPositionName: "Investigador de Polícia",
-    styleTags: ["Caso prático policial", "Literalidade de lei seca"],
-    year: 2021,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP · Gerado por IA] Durante perseguição ininterrupta iniciada logo após o cometimento de um roubo, policiais capturam o suspeito em situação que faz presumir ser ele o autor da infração. De acordo com o art. 302 do Código de Processo Penal e a classificação doutrinária, trata-se de flagrante:",
-    alternatives: [
-      { letter: "A", content: "Próprio (ou real).", commentary: "Incorreta. Flagrante próprio (art. 302, I e II) é quando o agente está cometendo a infração ou acaba de cometê-la." },
-      {
-        letter: "B",
-        content: "Impróprio (ou quase-flagrante).",
-        commentary: "Correta! Art. 302, III, do CPP: agente perseguido logo após pela autoridade, pelo ofendido ou por qualquer pessoa, em situação que faça presumir ser autor da infração.",
-      },
-      { letter: "C", content: "Presumido (ou ficto).", commentary: "Incorreta. No presumido (art. 302, IV), não há perseguição — o agente é encontrado logo depois com instrumentos, armas, objetos ou papéis." },
-      { letter: "D", content: "Diferido (ou prorrogado).", commentary: "Incorreta. Flagrante diferido é a ação controlada prevista em leis especiais (ex.: Lei nº 12.850/13 — Organizações Criminosas)." },
-      { letter: "E", content: "Forjado.", commentary: "Incorreta. Flagrante forjado é ilegal e constitui crime quando provas são plantadas contra inocente." },
-    ],
-    answerKey: {
-      questionId: "q-aocp-ext-007",
-      correctLetter: "B",
-      explanation:
-        "A palavra-chave de prova para distinguir os incisos do art. 302 do CPP: incisos I e II = flagrante PRÓPRIO (cometendo/acaba de cometer); inciso III = flagrante IMPRÓPRIO ou quase-flagrante (PERSEGUIDO logo após); inciso IV = flagrante PRESUMIDO ou ficto (ENCONTRADO logo depois com objetos/armas).",
-      legalReference: "Código de Processo Penal, art. 302, incisos I a IV.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo estilo AOCP (Gerado por IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PC-PA · Investigador · Estilo AOCP · 2021 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Fixar os verbos-chave do art. 302 do CPP: cometendo / perseguido / encontrado.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-ext-008",
-    code: "AOCP-MOD-008",
-    contestId: "contest-pmpe-qopm",
-    positionId: "pos-qopm",
-    examBoardId: "board-aocp",
-    subjectId: "sub-qopm-legext",
-    topicId: "top-leg-abuso",
-    topicName: "Lei de Abuso de Autoridade (Lei nº 13.869/19)",
-    canonicalSubjectId: "csub-legext",
-    canonicalTopicId: "ctop-leg-abuso",
-    canonicalSubtopicId: "csubtop-leg-dolo-efeitos",
-    subtopicName: "Finalidade específica e efeitos da condenação",
-    originContestName: "PM-DF (Modelo estilo AOCP)",
-    originPositionName: "Oficial Combatente (QOPM)",
-    isMilitaryExam: true,
-    styleTags: ["Caso prático policial", "Atualização legislativa", "Literalidade de lei seca"],
-    year: 2023,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP · Gerado por IA] Conforme a Lei nº 13.869/2019 (Lei de Abuso de Autoridade), constranger o preso ou o detento, mediante violência, grave ameaça ou redução de sua capacidade de resistência, a exibir-se ou ter seu corpo ou parte dele exibido à curiosidade pública, com finalidade específica prevista na lei, caracteriza:",
-    alternatives: [
-      { letter: "A", content: "Mera infração disciplinar administrativa, sem repercussão penal.", commentary: "Incorreta. A conduta é expressamente tipificada como crime no art. 13, inciso I, da Lei nº 13.869/2019." },
-      {
-        letter: "B",
-        content: "Crime de abuso de autoridade previsto no art. 13, I, da Lei nº 13.869/2019, punido com detenção de 1 a 4 anos e multa, sem prejuízo da pena cominada à violência.",
-        commentary: "Correta! Literalidade do art. 13, inciso I, da Lei nº 13.869/2019.",
-      },
-      { letter: "C", content: "Crime inafiançável e imprescritível equiparado a hediondo.", commentary: "Incorreta. Os crimes de abuso de autoridade não são hediondos nem imprescritíveis." },
-      { letter: "D", content: "Crime de ação penal exclusivamente privada.", commentary: "Incorreta. Pelo art. 3º da Lei nº 13.869/2019, a ação penal é pública incondicionada." },
-      { letter: "E", content: "Conduta atípica caso o preso já tenha sido fotografado pela imprensa anteriormente.", commentary: "Incorreta. O constrangimento indevido praticado pelo agente público com dolo específico permanece típico.",
-      },
-    ],
-    answerKey: {
-      questionId: "q-aocp-ext-008",
-      correctLetter: "B",
-      explanation:
-        "O art. 13 da Lei nº 13.869/2019 tipifica o constrangimento ao preso ou detento, mediante violência, grave ameaça ou redução da capacidade de resistência, para: I - exibir-se à curiosidade pública; II - submeter-se a situação vexatória; III - produzir prova contra si mesmo ou terceiro.",
-      legalReference: "Lei nº 13.869/2019, arts. 1º (§ 1º), 3º e 13 (incisos I a III).",
-      validatedBy: "Gabarito jurídico conferido · Item modelo estilo AOCP (Gerado por IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PM-DF · Oficial · Estilo AOCP · 2023 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar os crimes operacionais mais cobrados pela AOCP na Lei 13.869/19 (arts. 13, 15, 16, 22 e 25).",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-mil-009",
-    code: "AOCP-MIL-009",
-    contestId: "contest-pmpe-qopm",
-    positionId: "pos-qopm",
-    examBoardId: "board-aocp",
-    subjectId: "sub-qopm-const",
-    topicId: "top-const-adm",
-    topicName: "Administração Pública e Militares dos Estados (Arts. 37 a 42)",
-    canonicalSubjectId: "csub-const",
-    canonicalTopicId: "ctop-const-militares",
-    canonicalSubtopicId: "csubtop-const-art42",
-    subtopicName: "Militares dos Estados, patentes, vedações e acumulação (Art. 42)",
-    originContestName: "PM-DF (Prova Militar · Estilo AOCP)",
-    originPositionName: "Oficial Combatente (QOPM)",
-    isMilitaryExam: true,
-    styleTags: ["Literalidade de lei seca", "Pegadinha de exceção", "Regime constitucional militar"],
-    year: 2023,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP — Prova Militar · Gerado por IA] À luz dos arts. 42 e 142, § 3º, da Constituição Federal de 1988, acerca do regime constitucional dos militares dos Estados, assinale a alternativa CORRETA:",
-    alternatives: [
-      { letter: "A", content: "Ao militar estadual em serviço ativo é assegurado o direito constitucional de greve e livre associação sindical.", commentary: "Incorreta. O art. 142, § 3º, IV, aplicável aos militares estaduais pelo art. 42, § 1º, proíbe expressamente a sindicalização e a greve." },
-      { letter: "B", content: "O militar estadual da ativa, enquanto permanecer em serviço ativo, pode filiar-se livremente a partidos políticos.", commentary: "Incorreta. O art. 142, § 3º, V, veda a filiação partidária enquanto em serviço ativo." },
-      { letter: "C", content: "Aos militares dos Estados aplicam-se as vedações de greve, sindicalização e filiação partidária na ativa, sendo admitida a acumulação remunerada de cargos nas hipóteses constitucionais (como dois cargos ou empregos privativos de profissionais de saúde com profissões regulamentadas, havendo prevalência da atividade militar).", commentary: "Correta! Reflete o art. 42, §§ 1º e 3º (EC nº 101/2019), c/c art. 142, § 3º, IV e V, da CF/88." },
-      { letter: "D", content: "O oficial militar estadual perde o posto e a patente por decisão administrativa simples do Comandante-Geral, independentemente do Tribunal competente.", commentary: "Incorreta. O oficial só perde o posto e a patente se for julgado indigno do oficialato ou com ele incompatível por decisão de tribunal militar permanente ou tribunal especial (art. 142, § 3º, VI, e art. 125, § 4º)." },
-      { letter: "E", content: "Não cabe habeas corpus em nenhuma hipótese quando houver prisão disciplinar militar, ainda que para discutir a legalidade ou competência da autoridade.", commentary: "Incorreta. O STF admite habeas corpus para examinar pressupostos de legalidade (competência, hierarquia, formalidade), vedando apenas a análise do mérito disciplinar (art. 142, § 2º)." },
-    ],
-    answerKey: {
-      questionId: "q-aocp-mil-009",
-      correctLetter: "C",
-      explanation:
-        "A Emenda Constitucional nº 101/2019 incluiu o § 3º no art. 42 da CF/88, estendendo aos militares estaduais a possibilidade de acumulação remunerada prevista no art. 37, XVI (com prevalência da atividade militar), mantidas as vedações de greve, sindicalização e filiação partidária na ativa.",
-      legalReference: "CF/88, arts. 37 (XVI), 42 (§§ 1º e 3º), 125 (§ 4º) e 142 (§§ 2º e 3º).",
-      validatedBy: "Gabarito jurídico conferido · Item modelo Militar AOCP (IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PM-DF · Oficial · Militar Estilo AOCP · 2023 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar o art. 42 da CF/88 com a redação da EC 101/2019 e as vedações do art. 142, § 3º.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-mil-010",
-    code: "AOCP-MIL-010",
-    contestId: "contest-pmpe-qopm",
-    positionId: "pos-qopm",
-    examBoardId: "board-aocp",
-    subjectId: "sub-qopm-legpmpe",
-    topicId: "top-legpmpe-cdme",
-    topicName: "Código Disciplinar dos Militares de PE (Lei nº 11.817/00)",
-    canonicalSubjectId: "csub-legpmpe",
-    canonicalTopicId: "ctop-legpmpe-cdme",
-    canonicalSubtopicId: "csubtop-legpmpe-sancoes-conselhos",
-    subtopicName: "Sanções disciplinares, comportamento, Conselho de Justificação e Disciplina",
-    originContestName: "PMPE / CBMPE (Prova Militar · Estilo AOCP)",
-    originPositionName: "Oficial Combatente (QOPM)",
-    isMilitaryExam: true,
-    styleTags: ["Literalidade de lei seca", "Inversão de conceitos", "Legislação institucional militar"],
-    year: 2024,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP — Prova Militar · Gerado por IA] No tocante aos processos administrativos disciplinares militares previstos no Código Disciplinar dos Militares de Pernambuco (Lei Estadual nº 11.817/2000), assinale a distinção CORRETA entre Conselho de Justificação e Conselho de Disciplina:",
-    alternatives: [
-      { letter: "A", content: "O Conselho de Justificação destina-se exclusivamente a Praças sem estabilidade, enquanto o Conselho de Disciplina aplica-se aos Oficiais.", commentary: "Incorreta! Inverte os destinatários — pegadinha clássica da banca AOCP." },
-      { letter: "B", content: "O Conselho de Justificação destina-se a julgar, através de processo especial, a incapacidade do Oficial para permanecer na ativa ou na inatividade; já o Conselho de Disciplina destina-se a julgar a incapacidade do Aspirante-a-Oficial e das demais Praças com estabilidade assegurada.", commentary: "Correta! Distinção fundamental da legislação disciplinar militar estadual e federal." },
-      { letter: "C", content: "Ambos os conselhos dispensam a observância do contraditório e da ampla defesa em razão da hierarquia militar.", commentary: "Incorreta. A CF/88 (art. 5º, LV) e a Lei nº 11.817/00 asseguram contraditório e ampla defesa." },
-      { letter: "D", content: "A aplicação de sanção disciplinar impede a responsabilização penal militar pelos mesmos fatos.", commentary: "Incorreta. As esferas penal, civil e administrativa disciplinar são independentes." },
-      { letter: "E", content: "O Conselho de Disciplina decide definitivamente pela perda do posto e da patente de Coronéis da PMPE.", commentary: "Incorreta. Oficiais submetem-se ao Conselho de Justificação, com julgamento final pelo Tribunal competente para perda do posto e patente." },
-    ],
-    answerKey: {
-      questionId: "q-aocp-mil-010",
-      correctLetter: "B",
-      explanation:
-        "Regra de ouro em concursos militares: Conselho de JUSTIFICAÇÃO = OFICIAIS; Conselho de DISCIPLINA = Aspirante-a-Oficial e Praças com estabilidade assegurada. A AOCP costuma inverter exatamente esses destinatários.",
-      legalReference: "Lei Estadual PE nº 11.817/2000 (CDME/PE) e CF/88, art. 5º, LV.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo Militar AOCP (IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PMPE/CBMPE · Oficial · Militar Estilo AOCP · 2024 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar os capítulos de sanções disciplinares e conselhos na Lei Estadual nº 11.817/2000.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-mil-011",
-    code: "AOCP-MIL-011",
-    contestId: "contest-pmpe-qopm",
-    positionId: "pos-qopm",
-    examBoardId: "board-aocp",
-    subjectId: "sub-qopm-port",
-    topicId: "top-port-sint",
-    topicName: "Sintaxe do Período e Pontuação",
-    canonicalSubjectId: "csub-port",
-    canonicalTopicId: "ctop-port-sintaxe",
-    canonicalSubtopicId: "csubtop-port-virgula",
-    subtopicName: "Uso obrigatório e proibido da vírgula e demais sinais de pontuação",
-    originContestName: "PM-ES (Prova Militar · Estilo AOCP)",
-    originPositionName: "Oficial / Soldado PM",
-    isMilitaryExam: true,
-    styleTags: ["Norma culta e exceções", "Pegadinha de comando"],
-    year: 2022,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP — Prova Militar · Gerado por IA] Assinale a alternativa em que o emprego da vírgula está INTEGRALMENTE de acordo com a norma-padrão da Língua Portuguesa:",
-    alternatives: [
-      { letter: "A", content: "Os oficiais do batalhão especializado, elaboraram o plano operacional antes do amanhecer.", commentary: "Incorreta. Jamais se separa sujeito de predicado com uma única vírgula." },
-      { letter: "B", content: "Durante a operação integrada na região metropolitana, as equipes apreenderam armamentos irregulares.", commentary: "Correta! Adjunto adverbial deslocado de longa extensão no início da oração exige vírgula." },
-      { letter: "C", content: "O comando solicitou, que todos os relatórios fossem entregues até sexta-feira.", commentary: "Incorreta. Não se separa o verbo transitivo direto de sua oração subordinada substantiva objetiva direta." },
-      { letter: "D", content: "A candidata estudou muito porém, não revisou o caderno de erros na semana final.", commentary: "Incorreta. A vírgula deve vir ANTES da conjunção adversativa 'porém' (', porém não revisou')." },
-      { letter: "E", content: "O policial, que agiu com proporcionalidade recebeu elogio funcional.", commentary: "Incorreta. Se a oração for explicativa, exige vírgulas dos DOIS lados; se restritiva, nenhuma." },
-    ],
-    answerKey: {
-      questionId: "q-aocp-mil-011",
-      correctLetter: "B",
-      explanation:
-        "A banca Instituto AOCP cobra recorrentemente pontuação em provas militares testando 4 regras-chave: proibição de vírgula entre sujeito e verbo (A) ou verbo e complemento (C), posição da vírgula antes de adversativas (D), par de vírgulas em oração explicativa (E) e vírgula obrigatória após adjunto adverbial longo deslocado (B).",
-      legalReference: "Gramática normativa — Pontuação e sintaxe da oração.",
-      validatedBy: "Gabarito gramatical conferido · Item modelo Militar AOCP (IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PM-ES · Militar Estilo AOCP · 2022 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Praticar pontuação de adjuntos adverbiais deslocados e orações adjetivas restritivas/explicativas.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-mil-012",
-    code: "AOCP-MIL-012",
-    contestId: "contest-pmpe-qopm",
-    positionId: "pos-qopm",
-    examBoardId: "board-aocp",
-    subjectId: "sub-qopm-rlm",
-    topicId: "top-rlm-comb",
-    topicName: "Análise Combinatória, Probabilidade e Estatística Descritiva",
-    canonicalSubjectId: "csub-rlm",
-    canonicalTopicId: "ctop-rlm-comb-estat",
-    canonicalSubtopicId: "csubtop-rlm-prob-estat",
-    subtopicName: "Probabilidade e Estatística Descritiva (média, mediana, moda e desvio)",
-    originContestName: "CBMPE (Prova Militar · Estilo AOCP)",
-    originPositionName: "Oficial / Soldado BM",
-    isMilitaryExam: true,
-    styleTags: ["Cálculo direto", "Pegadinha de comando"],
-    year: 2024,
-    difficulty: "media",
-    statement:
-      "[Item modelo estilo Instituto AOCP — Prova Militar · Gerado por IA] Um batalhão registrou, em 5 dias consecutivos, as seguintes quantidades de ocorrências atendidas: 12, 8, 15, 8 e 17. Respectivamente, a MÉDIA ARITMÉTICA, a MEDIANA e a MODA dessa amostra são:",
-    alternatives: [
-      { letter: "A", content: "12; 15; 8.", commentary: "Incorreta. A mediana exige ordenar previamente o rol (8, 8, 12, 15, 17); o elemento central é 12, e não 15." },
-      { letter: "B", content: "12; 12; 8.", commentary: "Correta! Soma = 60 → Média = 60/5 = 12; Rol ordenado = {8, 8, 12, 15, 17} → Mediana = 12; Valor mais frequente → Moda = 8." },
-      { letter: "C", content: "11; 12; 8.", commentary: "Incorreta. 12 + 8 + 15 + 8 + 17 = 60, dividido por 5 resulta em 12." },
-      { letter: "D", content: "12; 8; 12.", commentary: "Incorreta. Inverte mediana e moda." },
-      { letter: "E", content: "13; 12; 15.", commentary: "Incorreta. Tanto a média quanto a moda estão equivocadas." },
-    ],
-    answerKey: {
-      questionId: "q-aocp-mil-012",
-      correctLetter: "B",
-      explanation:
-        "Passo 1 (Média): (12 + 8 + 15 + 8 + 17) / 5 = 60 / 5 = 12. Passo 2 (Mediana): ordenar os dados em rol crescente {8, 8, 12, 15, 17} → termo central = 12. Passo 3 (Moda): valor que mais se repete = 8.",
-      legalReference: "Estatística Descritiva — Medidas de Tendência Central.",
-      validatedBy: "Gabarito matemático conferido · Item modelo Militar AOCP (IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "CBMPE · Militar Estilo AOCP · 2024 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Sempre ordenar o conjunto (rol) antes de calcular a mediana — principal pegadinha da AOCP.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-mil-013",
-    code: "AOCP-MIL-013",
-    contestId: "contest-pmpe-qopm",
-    positionId: "pos-qopm",
-    examBoardId: "board-aocp",
-    subjectId: "sub-qopm-dh",
-    topicId: "top-dh-conv",
-    topicName: "Sistema Interamericano e Regras de Uso da Força",
-    canonicalSubjectId: "csub-dh",
-    canonicalTopicId: "ctop-dh-conv",
-    canonicalSubtopicId: "csubtop-dh-sanjose",
-    subtopicName: "Pacto de San José, supralegalidade e uso da força (Lei 13.060/14)",
-    originContestName: "PM-GO (Prova Militar · Estilo AOCP)",
-    originPositionName: "Oficial / Cadete PMGO",
-    isMilitaryExam: true,
-    styleTags: ["Literalidade de lei seca", "Caso prático policial"],
-    year: 2022,
-    difficulty: "facil",
-    statement:
-      "[Item modelo estilo Instituto AOCP — Prova Militar · Gerado por IA] Conforme a Lei nº 13.060/2014 (que disciplina o uso dos instrumentos de menor potencial ofensivo pelos agentes de segurança pública), NÃO é legítimo o uso de arma de fogo:",
-    alternatives: [
-      { letter: "A", content: "Em legítima defesa própria ou de terceiro contra perigo iminente de morte ou lesão grave.", commentary: "Incorreta. Essa é hipótese legítima prevista nos Princípios Básicos da ONU e na legislação brasileira." },
-      { letter: "B", content: "Contra pessoa em fuga que esteja desarmada ou que não represente risco imediato de morte ou de lesão aos agentes de segurança pública ou a terceiros.", commentary: "Correta! Literalidade exata do art. 2º, parágrafo único, inciso I, da Lei nº 13.060/2014." },
-      { letter: "C", content: "Contra veículo que furar bloqueio policial quando houver risco iminente e concreto de morte a terceiros.", commentary: "Incorreta. A vedação do inciso II ocorre quando NÃO há risco de morte ou lesão aos agentes ou a terceiros." },
-      { letter: "D", content: "Quando estritamente necessário após esgotados meios menos lesivos diante de agressão letal atual.", commentary: "Incorreta. Atende aos princípios da necessidade e proporcionalidade." },
-      { letter: "E", content: "Apenas em operações diurnas, sendo vedado o porte durante patrulhamento noturno.", commentary: "Incorreta. Não existe tal restrição legal." },
-    ],
-    answerKey: {
-      questionId: "q-aocp-mil-013",
-      correctLetter: "B",
-      explanation:
-        "O art. 2º, parágrafo único, da Lei nº 13.060/2014 veda expressamente o uso de arma de fogo: (I) contra pessoa em fuga que esteja desarmada ou que não represente risco imediato de morte ou lesão; e (II) contra veículo que desrespeite bloqueio policial, a menos que o ato represente risco de morte ou lesão aos agentes ou terceiros.",
-      legalReference: "Lei nº 13.060/2014, art. 2º, parágrafo único, incisos I e II.",
-      validatedBy: "Gabarito jurídico conferido · Item modelo Militar AOCP (IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PM-GO · Oficial · Militar Estilo AOCP · 2022 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Decorar os dois incisos do art. 2º, parágrafo único, da Lei nº 13.060/2014.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-  {
-    id: "q-aocp-mil-014",
-    code: "AOCP-MIL-014",
-    contestId: "contest-pmpe-qopm",
-    positionId: "pos-qopm",
-    examBoardId: "board-aocp",
-    subjectId: "sub-qopm-info",
-    topicId: "top-info-seg",
-    topicName: "Segurança da Informação, Redes e Internet",
-    canonicalSubjectId: "csub-informatica",
-    canonicalTopicId: "ctop-info-seguranca",
-    canonicalSubtopicId: "csubtop-info-malwares",
-    subtopicName: "Malwares (ransomware, trojan, spyware), phishing, backup e certificação digital",
-    originContestName: "PMPE Soldado / CBMPE (Prova Militar · Estilo AOCP)",
-    originPositionName: "Soldado / Oficial PM-BM",
-    isMilitaryExam: true,
-    styleTags: ["Inversão de conceitos", "Segurança da informação"],
-    year: 2024,
-    difficulty: "facil",
-    statement:
-      "[Item modelo estilo Instituto AOCP — Prova Militar · Gerado por IA] Em Segurança da Informação, qual tipo de código malicioso (malware) tem como característica principal tornar inacessíveis os dados armazenados em um equipamento — geralmente mediante criptografia — e exigir pagamento de resgate para restabelecer o acesso?",
-    alternatives: [
-      { letter: "A", content: "Adware.", commentary: "Incorreta. Adware projeta/exibe propagandas indesejadas." },
-      { letter: "B", content: "Ransomware.", commentary: "Correta! Definição clássica (CERT.br) amplamente cobrada em provas militares da AOCP." },
-      { letter: "C", content: "Keylogger.", commentary: "Incorreta. Keylogger é um tipo de spyware que captura teclas digitadas." },
-      { letter: "D", content: "Cookie.", commentary: "Incorreta. Cookie é um arquivo de texto de navegação, não um malware de resgate." },
-      { letter: "E", content: "Firewall.", commentary: "Incorreta. Firewall é mecanismo de proteção/filtragem de tráfego de rede." },
-    ],
-    answerKey: {
-      questionId: "q-aocp-mil-014",
-      correctLetter: "B",
-      explanation:
-        "Segundo a Cartilha de Segurança do CERT.br (referência direta da AOCP), Ransomware sequestra dados por criptografia exigindo resgate; Spyware/Keylogger monitora atividades; Trojan disfarça-se de software legítimo; Worm propaga-se automaticamente pela rede.",
-      legalReference: "Cartilha de Segurança para Internet — CERT.br (Malwares).",
-      validatedBy: "Gabarito técnico conferido · Item modelo Militar AOCP (IA)",
-      provenance: "ai_generated",
-      isAnnulled: false,
-      changeHistory: [],
-      updatedAt: "2026-12-12T00:00:00Z",
-    },
-    originLabel: "PMPE/CBMPE · Militar Estilo AOCP · 2024 (IA)",
-    validationStatus: "validated",
-    provenance: "ai_generated",
-    reviewRecommendation: "Revisar diferenças entre Ransomware, Trojan, Worm, Phishing e Spyware.",
-    isFavorite: false,
-    markedForReview: false,
-  },
-];
+export function enrichQuestionsWithTaxonomy(existingQuestions: Question[]): Question[] {
+  const userOverridesById = new Map<string, Question>();
+  const customQuestions: Question[] = [];
 
-export function enrichQuestionsWithTaxonomy(base: Question[]): Question[] {
-  const enrichedBase = base.map((q) => {
-    const meta = QUESTION_CANONICAL_ENRICHMENT[q.id];
-    const inferredMilitary =
-      q.isMilitaryExam ??
-      meta?.isMilitaryExam ??
-      (q.contestId === "contest-pmpe-qopm" ||
-        q.contestId === "contest-pmpe-sd" ||
-        /\b(pmpe|pm-go|pmgo|pm-df|pmdf|pm-es|pmes|cbmpe|militar)\b/i.test(
-          `${q.originContestName ?? ""} ${q.originLabel}`
-        ));
-    if (!meta) {
-      return { ...q, isMilitaryExam: inferredMilitary };
-    }
-    return {
+  for (const q of existingQuestions ?? []) {
+    if (isLegacyOrAiQuestion(q)) continue;
+    const area = inferQuestionArea(q);
+    const normalized: Question = {
       ...q,
-      canonicalSubjectId: q.canonicalSubjectId ?? meta.canonicalSubjectId,
-      canonicalTopicId: q.canonicalTopicId ?? meta.canonicalTopicId,
-      canonicalSubtopicId: q.canonicalSubtopicId ?? meta.canonicalSubtopicId,
-      subtopicName: q.subtopicName ?? meta.subtopicName,
-      originContestName: q.originContestName ?? meta.originContestName,
-      originPositionName: q.originPositionName ?? meta.originPositionName,
-      isMilitaryExam: inferredMilitary,
-      styleTags: q.styleTags ?? meta.styleTags,
+      area,
+      isMilitaryExam: area === "policia_militar",
+    };
+    if (SEED_QUESTION_ID_SET.has(normalized.id)) {
+      userOverridesById.set(normalized.id, normalized);
+    } else {
+      customQuestions.push(normalized);
+    }
+  }
+
+  const hydratedSeed = SEED_QUESTIONS.map((seedQ) => {
+    const userQ = userOverridesById.get(seedQ.id);
+    if (!userQ) return seedQ;
+    const hasUserKeyAudit =
+      (userQ.answerKey?.changeHistory?.length ?? 0) > (seedQ.answerKey.changeHistory.length ?? 0);
+    return {
+      ...seedQ,
+      isFavorite: Boolean(userQ.isFavorite),
+      markedForReview: Boolean(userQ.markedForReview),
+      ...(hasUserKeyAudit
+        ? {
+            validationStatus: userQ.validationStatus,
+            provenance: userQ.provenance === "ai_generated" ? "official" : userQ.provenance,
+            answerKey: {
+              ...seedQ.answerKey,
+              ...userQ.answerKey,
+              provenance:
+                userQ.answerKey.provenance === "ai_generated"
+                  ? "official"
+                  : userQ.answerKey.provenance,
+            },
+          }
+        : {}),
     };
   });
 
-  const existingIds = new Set(enrichedBase.map((q) => q.id));
-  const extra = SEED_AOCP_CROSS_CONTEST_QUESTIONS.filter((q) => !existingIds.has(q.id));
-  return [...enrichedBase, ...extra];
+  // Deduplica customQuestions por ID e dedupKey contra a base oficial
+  const seenIds = new Set(hydratedSeed.map((q) => q.id));
+  const seenDedup = new Set(hydratedSeed.map((q) => q.dedupKey).filter(Boolean));
+  const uniqueCustom = customQuestions.filter((q) => {
+    if (seenIds.has(q.id)) return false;
+    if (q.dedupKey && seenDedup.has(q.dedupKey)) return false;
+    seenIds.add(q.id);
+    if (q.dedupKey) seenDedup.add(q.dedupKey);
+    return true;
+  });
+
+  return [...uniqueCustom, ...hydratedSeed];
+}
+
+/**
+ * Compacta o array `questions` para persistência leve em localStorage / Supabase snapshots:
+ * guarda apenas questões customizadas importadas pela usuária e overrides (favoritos, revisão,
+ * auditoria de gabarito) sobre o catálogo oficial imutável (`SEED_QUESTIONS`).
+ */
+export function compactQuestionsForPersistence(questions: Question[]): Question[] {
+  const seedMap = new Map(SEED_QUESTIONS.map((q) => [q.id, q]));
+  const compact: Question[] = [];
+  for (const q of questions) {
+    if (isLegacyOrAiQuestion(q)) continue;
+    const base = seedMap.get(q.id);
+    if (!base) {
+      compact.push(q);
+      continue;
+    }
+    const modified =
+      q.isFavorite !== base.isFavorite ||
+      q.markedForReview !== base.markedForReview ||
+      q.validationStatus !== base.validationStatus ||
+      (q.answerKey?.changeHistory?.length ?? 0) > (base.answerKey.changeHistory.length ?? 0);
+    if (modified) {
+      compact.push(q);
+    }
+  }
+  return compact;
 }
