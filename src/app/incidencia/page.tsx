@@ -309,7 +309,7 @@ export default function IncidenciaPage() {
       <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400">
               RF13 · Radar Multiconcursos (Provas Oficiais Verificadas)
             </span>
             {radar.isCombinedAnalysis && (
@@ -337,7 +337,7 @@ export default function IncidenciaPage() {
             }}
             className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
               radarMode === "contest"
-                ? "bg-[#0F294A] text-white shadow-xs"
+                ? "bg-[#3B1569] text-white shadow-xs"
                 : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
             }`}
           >
@@ -389,8 +389,8 @@ export default function IncidenciaPage() {
                   }}
                   className={`rounded-xl px-3.5 py-2 text-xs font-bold transition border cursor-pointer ${
                     active
-                      ? "bg-[#0F294A] text-amber-300 border-[#0F294A] shadow-xs"
-                      : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-400"
+                      ? "bg-[#3B1569] text-amber-300 border-[#3B1569] shadow-xs"
+                      : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-violet-400"
                   }`}
                 >
                   {c.shortName}
@@ -677,7 +677,7 @@ export default function IncidenciaPage() {
       </section>
 
       {/* PAINEL PRINCIPAL DO RADAR: ÚLTIMA PROVA CONHECIDA + HISTÓRICO PROPORCIONAL */}
-      <section className="rounded-2xl bg-gradient-to-br from-[#0F294A] via-[#13335C] to-[#1A4375] p-5 sm:p-6 text-white shadow-md space-y-4">
+      <section className="rounded-2xl bg-gradient-to-br from-[#3B1569] via-[#4A1C82] to-[#5B21B6] p-5 sm:p-6 text-white shadow-md space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -688,7 +688,7 @@ export default function IncidenciaPage() {
                   : `${selectedContestObj.shortName} · ${EXAM_AREA_LABELS[selectedContestObj.area]}`}
               </span>
               {radar.latestExam && (
-                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-blue-100">
+                <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-purple-100">
                   Última prova: {radar.latestExam.title} ({radar.latestExam.boardName} · {radar.latestExam.year})
                 </span>
               )}
@@ -698,7 +698,7 @@ export default function IncidenciaPage() {
                 ? `Assuntos cobrados em ${radar.latestExam.title} e Histórico Real (${radar.totalExamsAnalyzed} prova${radar.totalExamsAnalyzed === 1 ? "" : "s"})`
                 : `Nenhuma prova oficial disponível para ${selectedContestObj.shortName}`}
             </h2>
-            <p className="text-xs text-blue-100/85">
+            <p className="text-xs text-purple-100/85">
               Bancas analisadas: <strong>{radar.boardsIncluded.join(", ") || "—"}</strong> ·{" "}
               <button
                 type="button"
@@ -712,7 +712,7 @@ export default function IncidenciaPage() {
 
           <Link
             href={buildQuestionBankHref()}
-            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#0F294A] hover:bg-amber-300 transition shrink-0 self-start"
+            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-[#3B1569] hover:bg-amber-300 transition shrink-0 self-start"
           >
             <BookOpenCheck className="h-4 w-4" />
             Praticar Questões deste Recorte
@@ -739,11 +739,11 @@ export default function IncidenciaPage() {
                       {doc.annulledQuestionsCount > 0 ? ` · ${doc.annulledQuestionsCount} anul.` : ""}
                     </span>
                   </div>
-                  <div className="text-[11px] text-blue-100/85">
+                  <div className="text-[11px] text-purple-100/85">
                     Banca: <strong>{doc.boardName}</strong> · Cargo: {doc.positionName} · Ano:{" "}
                     {doc.year} {doc.bookletType ? `· ${doc.bookletType}` : ""}
                   </div>
-                  <div className="text-[11px] text-blue-200/80">{doc.sourceName}</div>
+                  <div className="text-[11px] text-purple-200/80">{doc.sourceName}</div>
                   <div className="flex flex-wrap gap-3 pt-1">
                     {doc.sourceUrl && (
                       <a
@@ -780,8 +780,8 @@ export default function IncidenciaPage() {
               onClick={() => setRadarSubjectId("all")}
               className={`rounded-full px-3 py-1 text-xs font-bold transition cursor-pointer ${
                 radarSubjectId === "all"
-                  ? "bg-amber-400 text-[#0F294A]"
-                  : "bg-white/10 text-blue-100 hover:bg-white/20"
+                  ? "bg-amber-400 text-[#3B1569]"
+                  : "bg-white/10 text-purple-100 hover:bg-white/20"
               }`}
             >
               Todas as disciplinas ({radar.topics.length} assuntos)
@@ -793,8 +793,8 @@ export default function IncidenciaPage() {
                 onClick={() => setRadarSubjectId(s.canonicalSubjectId)}
                 className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
                   radarSubjectId === s.canonicalSubjectId
-                    ? "bg-amber-400 text-[#0F294A] font-bold"
-                    : "bg-white/10 text-blue-100 hover:bg-white/20"
+                    ? "bg-amber-400 text-[#3B1569] font-bold"
+                    : "bg-white/10 text-purple-100 hover:bg-white/20"
                 }`}
               >
                 {s.shortName} ({s.totalQuestions}q)
@@ -815,14 +815,14 @@ export default function IncidenciaPage() {
                   : "Última Prova Conhecida"}
               </h3>
               {radar.latestExam && (
-                <span className="text-[10px] font-bold uppercase text-blue-200">
+                <span className="text-[10px] font-bold uppercase text-purple-200">
                   {radar.latestExam.boardName} · {radar.latestExam.year}
                 </span>
               )}
             </div>
 
             {topLastExam.length === 0 ? (
-              <p className="text-xs text-blue-200 py-4">
+              <p className="text-xs text-purple-200 py-4">
                 Nenhuma questão cobrada na última prova para o filtro selecionado.
               </p>
             ) : (
@@ -839,7 +839,7 @@ export default function IncidenciaPage() {
                       <div className="text-xs font-bold text-white truncate">
                         {item.topicName}
                       </div>
-                      <div className="text-[11px] text-blue-200/80 truncate">
+                      <div className="text-[11px] text-purple-200/80 truncate">
                         {item.subtopicSummary}
                       </div>
                     </div>
@@ -867,7 +867,7 @@ export default function IncidenciaPage() {
                 <Target className="h-4 w-4 text-emerald-300" />
                 Mais Recorrentes no Histórico
               </h3>
-              <span className="text-[10px] font-bold uppercase text-blue-200">
+              <span className="text-[10px] font-bold uppercase text-purple-200">
                 Base: {radar.totalExamsAnalyzed} prova(s)
               </span>
             </div>
@@ -877,13 +877,13 @@ export default function IncidenciaPage() {
                 <div className="font-bold text-amber-300">
                   {radar.insufficientHistoryMessage}
                 </div>
-                <p className="text-blue-100/85">
+                <p className="text-purple-100/85">
                   É necessário possuir ao menos 2 provas oficiais reais no escopo para calcular
                   frequência proporcional (Alta / Média / Pouca) sem distorção.
                 </p>
               </div>
             ) : topHistorical.length === 0 ? (
-              <p className="text-xs text-blue-200 py-4">
+              <p className="text-xs text-purple-200 py-4">
                 Nenhum assunto classificado para esta disciplina.
               </p>
             ) : (
@@ -895,7 +895,7 @@ export default function IncidenciaPage() {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-200">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200">
                           {item.subjectShortName}
                         </span>
                         <span
@@ -903,7 +903,7 @@ export default function IncidenciaPage() {
                             item.effectiveLevel === "alta"
                               ? "bg-rose-500 text-white"
                               : item.effectiveLevel === "media"
-                              ? "bg-amber-400 text-[#0F294A]"
+                              ? "bg-amber-400 text-[#3B1569]"
                               : "bg-blue-500 text-white"
                           }`}
                         >
@@ -913,7 +913,7 @@ export default function IncidenciaPage() {
                       <div className="text-xs font-bold text-white truncate mt-0.5">
                         {item.topicName}
                       </div>
-                      <div className="text-[11px] text-blue-200/85">
+                      <div className="text-[11px] text-purple-200/85">
                         <strong>
                           {item.examsPresent} de {item.examsTotal} provas ({item.examPresencePercent}%)
                         </strong>{" "}
@@ -926,7 +926,7 @@ export default function IncidenciaPage() {
                       className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
                         item.manuallyVerified
                           ? "bg-emerald-500/25 border border-emerald-300/40 text-emerald-200"
-                          : "bg-white text-[#0F294A] hover:bg-amber-200"
+                          : "bg-white text-[#3B1569] hover:bg-amber-200"
                       }`}
                     >
                       {item.manuallyVerified ? "✓ Validada" : "Validar"}
@@ -957,7 +957,7 @@ export default function IncidenciaPage() {
         <section className="rounded-2xl bg-white dark:bg-slate-900 p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs">
           <div className="mb-4">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-blue-700 dark:text-blue-400" />
+              <TrendingUp className="h-4 w-4 text-violet-700 dark:text-violet-400" />
               Distribuição Real de Questões por Assunto — {radar.scopeTitle}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -1024,7 +1024,7 @@ export default function IncidenciaPage() {
               onClick={() => setLevelFilter(f.id)}
               className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
                 levelFilter === f.id
-                  ? "bg-[#0F294A] text-white"
+                  ? "bg-[#3B1569] text-white"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
               }`}
             >
@@ -1135,14 +1135,14 @@ export default function IncidenciaPage() {
                         <div className="inline-flex items-center gap-1.5">
                           <Link
                             href={buildQuestionBankHref(row.topicName)}
-                            className="inline-flex items-center gap-1 rounded-lg bg-[#0F294A] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#173B66]"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#3B1569] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#4E1F88]"
                           >
                             Questões
                           </Link>
                           <button
                             type="button"
                             onClick={() => openValidationModal(row)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-slate-800 cursor-pointer"
                           >
                             <Edit3 className="h-3 w-3" /> Validar
                           </button>
@@ -1162,7 +1162,7 @@ export default function IncidenciaPage() {
         selectedContestObj.area === "policia_militar") && (
         <section className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-2.5">
           <div className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
-            <Info className="h-4 w-4 text-blue-600" />
+            <Info className="h-4 w-4 text-violet-600" />
             Provas Militares AOCP Pesquisadas com Caderno Pendente na Fonte Oficial
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1185,7 +1185,7 @@ export default function IncidenciaPage() {
                     href={item.portalUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+                    className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-violet-400 hover:underline"
                   >
                     Portal oficial <ExternalLink className="h-3 w-3" />
                   </a>
@@ -1214,7 +1214,7 @@ export default function IncidenciaPage() {
             className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl space-y-4 border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto"
           >
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400">
                 Validação Manual Auditável — {radar.scopeTitle}
               </span>
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">
@@ -1310,7 +1310,7 @@ export default function IncidenciaPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                className="rounded-xl bg-[#3B1569] px-4 py-2 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
               >
                 Salvar Validação Auditada
               </button>

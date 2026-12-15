@@ -301,7 +301,7 @@ export default function HorasPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400">
             RF07 & Equivalência · Cronômetro + Registro Manual Unificados
           </span>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
@@ -322,7 +322,7 @@ export default function HorasPage() {
               {formatMinutesToHours(globalAccounting.realTotalMinutes)}
             </div>
           </div>
-          <div className="rounded-2xl bg-[#0F294A] text-white px-4 py-2.5 text-right">
+          <div className="rounded-2xl bg-[#3B1569] text-white px-4 py-2.5 text-right">
             <div className="text-[10px] uppercase tracking-wider text-amber-300 font-bold">
               Progresso ({activeContest.shortName})
             </div>
@@ -359,11 +359,11 @@ export default function HorasPage() {
             </span>
           </div>
 
-          <div className="rounded-2xl bg-gradient-to-br from-[#0F294A] to-[#173B66] p-6 text-center text-white">
+          <div className="rounded-2xl bg-gradient-to-br from-[#3B1569] to-[#4E1F88] p-6 text-center text-white">
             <div className="font-mono-num text-4xl sm:text-5xl font-bold tracking-wider">
               {formatSecondsClock(elapsedTimerSeconds)}
             </div>
-            <p className="text-xs text-blue-200 mt-2">
+            <p className="text-xs text-purple-200 mt-2">
               {db.timer.isRunning
                 ? "Você pode navegar por outras telas; o cronômetro continua ativo no topo."
                 : "Selecione disciplina, assunto e subassunto abaixo e clique em Iniciar."}
@@ -495,7 +495,7 @@ export default function HorasPage() {
                 <button
                   type="button"
                   onClick={handleFinalizeTimer}
-                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0F294A] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B1569] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
                 >
                   <Square className="h-3.5 w-3.5" /> Finalizar e Salvar
                 </button>
@@ -576,7 +576,7 @@ export default function HorasPage() {
           className="rounded-2xl bg-white dark:bg-slate-900 p-6 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4"
         >
           <div className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
-            <PlusCircle className="h-5 w-5 text-blue-700 dark:text-blue-400" />
+            <PlusCircle className="h-5 w-5 text-violet-700 dark:text-violet-400" />
             Registro Manual de Estudo
           </div>
 
@@ -665,8 +665,8 @@ export default function HorasPage() {
           </div>
 
           {manualLinkedContests.length > 0 && (
-            <div className="rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 px-3 py-2 text-[11px] text-blue-900 dark:text-blue-200 flex items-center gap-2">
-              <GitBranch className="h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-400" />
+            <div className="rounded-xl bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-800 px-3 py-2 text-[11px] text-violet-900 dark:text-violet-200 flex items-center gap-2">
+              <GitBranch className="h-3.5 w-3.5 shrink-0 text-violet-700 dark:text-violet-400" />
               <span>
                 Contará <strong>1× no total geral</strong> e atualizará automaticamente:{" "}
                 <strong>{manualLinkedContests.join(" · ")}</strong>
@@ -754,7 +754,7 @@ export default function HorasPage() {
                     key={blk.id}
                     className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3 space-y-2"
                   >
-                    <div className="flex items-center justify-between text-[11px] font-bold text-blue-700 dark:text-blue-400">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-violet-700 dark:text-violet-400">
                       <span>Matéria / Assunto adicional #{idx + 2}</span>
                       <button
                         type="button"
@@ -904,7 +904,7 @@ export default function HorasPage() {
                 },
               ])
             }
-            className="w-full rounded-xl border border-dashed border-blue-300 dark:border-blue-700 bg-blue-50/40 dark:bg-blue-950/30 py-2 text-xs font-bold text-blue-800 dark:text-blue-200 hover:bg-blue-100/50 cursor-pointer"
+            className="w-full rounded-xl border border-dashed border-violet-300 dark:border-violet-700 bg-violet-50/40 dark:bg-violet-950/30 py-2 text-xs font-bold text-violet-800 dark:text-violet-200 hover:bg-violet-100/50 cursor-pointer"
           >
             + Informar outra matéria e assunto estudados hoje
           </button>
@@ -941,7 +941,7 @@ export default function HorasPage() {
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#0F294A] py-2.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+            className="w-full rounded-xl bg-[#3B1569] py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
           >
             Salvar no Histórico Unificado
           </button>
@@ -1007,7 +1007,7 @@ export default function HorasPage() {
                       <div className="text-slate-700 dark:text-slate-300 mt-0.5">
                         {sess.topicName}
                         {sess.subtopicName && (
-                          <span className="text-blue-700 dark:text-blue-400 font-semibold">
+                          <span className="text-violet-700 dark:text-violet-400 font-semibold">
                             {" "}
                             → {sess.subtopicName}
                           </span>
@@ -1022,7 +1022,7 @@ export default function HorasPage() {
                         className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                           sess.mode === "cronometro"
                             ? "bg-emerald-50 text-emerald-700"
-                            : "bg-blue-50 text-blue-700"
+                            : "bg-violet-50 text-violet-700"
                         }`}
                       >
                         {sess.mode === "cronometro" ? "Cronômetro" : "Manual"}
@@ -1048,7 +1048,7 @@ export default function HorasPage() {
                         <button
                           type="button"
                           onClick={() => openEditSession(sess)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 cursor-pointer"
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-violet-50 dark:hover:bg-slate-800 hover:text-violet-600 cursor-pointer"
                           title="Editar matéria, assunto ou duração desta sessão"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
@@ -1255,7 +1255,7 @@ export default function HorasPage() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#3B1569] px-4 py-2 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5" /> Salvar alterações
                 </button>

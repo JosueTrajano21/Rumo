@@ -256,7 +256,7 @@ export default function CalendarioPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400">
             RF06 · Controle Manual & Registro do que Foi Estudado
           </span>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
@@ -321,7 +321,7 @@ export default function CalendarioPage() {
       <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
-            <CalendarDays className="h-4 w-4 text-blue-700 dark:text-blue-400" />
+            <CalendarDays className="h-4 w-4 text-violet-700 dark:text-violet-400" />
             Selecione o dia para planejar ou consultar
           </div>
           <div className="flex items-center gap-2">
@@ -338,7 +338,7 @@ export default function CalendarioPage() {
                 setWeekOffset(0);
                 setSelectedDate(today);
               }}
-              className="rounded-lg bg-blue-50 dark:bg-blue-950/50 px-3 py-1 text-xs font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-100 cursor-pointer"
+              className="rounded-lg bg-violet-50 dark:bg-violet-950/50 px-3 py-1 text-xs font-bold text-violet-700 dark:text-violet-300 hover:bg-violet-100 cursor-pointer"
             >
               Hoje
             </button>
@@ -364,7 +364,7 @@ export default function CalendarioPage() {
                 onClick={() => setSelectedDate(day)}
                 className={`rounded-xl p-2.5 text-center border transition cursor-pointer ${
                   isSelected
-                    ? "bg-[#0F294A] text-white border-[#0F294A] shadow-sm"
+                    ? "bg-[#3B1569] text-white border-[#3B1569] shadow-sm"
                     : isToday
                     ? "bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-950 dark:text-amber-200"
                     : "bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -382,7 +382,7 @@ export default function CalendarioPage() {
                 </div>
                 <div
                   className={`text-[10px] mt-1 ${
-                    isSelected ? "text-blue-100" : "text-slate-500"
+                    isSelected ? "text-purple-100" : "text-slate-500"
                   }`}
                 >
                   {count > 0 ? `${count} ativ.` : "Livre"}
@@ -440,7 +440,7 @@ export default function CalendarioPage() {
                           <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                             {item.topicName}
                             {item.subtopicName && (
-                              <span className="text-blue-700 dark:text-blue-400 font-semibold">
+                              <span className="text-violet-700 dark:text-violet-400 font-semibold">
                                 {" "}
                                 → {item.subtopicName}
                               </span>
@@ -592,7 +592,7 @@ export default function CalendarioPage() {
                           ? "bg-emerald-100 text-emerald-800"
                           : item.status === "nao_realizada"
                           ? "bg-rose-100 text-rose-800"
-                          : "bg-blue-100 text-blue-800"
+                          : "bg-violet-100 text-violet-800"
                       }`}
                     >
                       {item.status === "concluida"
@@ -614,7 +614,7 @@ export default function CalendarioPage() {
           className="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 p-5 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4 h-fit"
         >
           <div className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
-            <Plus className="h-4 w-4 text-blue-700 dark:text-blue-400" />
+            <Plus className="h-4 w-4 text-violet-700 dark:text-violet-400" />
             Nova atividade manual
           </div>
 
@@ -786,7 +786,7 @@ export default function CalendarioPage() {
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#0F294A] py-2.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+            className="w-full rounded-xl bg-[#3B1569] py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
           >
             Adicionar ao Calendário Manual
           </button>
@@ -833,7 +833,7 @@ export default function CalendarioPage() {
                     className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5 space-y-2.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-400">
                         Matéria / Assunto Estudado #{index + 1}
                       </span>
                       {studiedRows.length > 1 && (
@@ -980,7 +980,7 @@ export default function CalendarioPage() {
             <button
               type="button"
               onClick={addStudiedRow}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-blue-400 dark:border-blue-700 bg-blue-50/50 dark:bg-blue-950/30 px-3.5 py-2 text-xs font-bold text-blue-800 dark:text-blue-200 hover:bg-blue-100/60 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-dashed border-violet-400 dark:border-violet-700 bg-violet-50/50 dark:bg-violet-950/30 px-3.5 py-2 text-xs font-bold text-violet-800 dark:text-violet-200 hover:bg-violet-100/60 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Adicionar outra matéria / assunto estudado neste bloco

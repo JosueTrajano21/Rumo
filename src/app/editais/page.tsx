@@ -111,7 +111,7 @@ export default function EditaisPage() {
   return (
     <div className="space-y-6">
       <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
+        <span className="text-xs font-bold uppercase tracking-wider text-violet-700">
           RF12 · Extração de PDF & Relatório Comparativo de Editais
         </span>
         <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
@@ -125,13 +125,13 @@ export default function EditaisPage() {
 
       {/* Editais Comparados */}
       {currentEdital ? (
-        <section className="rounded-2xl bg-gradient-to-r from-[#0F294A] to-[#1A3F6E] p-5 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <section className="rounded-2xl bg-gradient-to-r from-[#3B1569] to-[#5B21B6] p-5 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
               <GitCompare className="h-4 w-4" /> Comparativo Ativo
             </div>
             <h2 className="text-base sm:text-lg font-extrabold">{currentEdital.title}</h2>
-            <p className="text-xs text-blue-200">
+            <p className="text-xs text-purple-200">
               {previousEdital
                 ? `Comparado automaticamente com: ${previousEdital.title}`
                 : "Edital base cadastrado neste concurso."}
@@ -140,7 +140,7 @@ export default function EditaisPage() {
           <div className="grid grid-cols-4 gap-2 text-center">
             <div className="rounded-xl bg-white/10 px-3 py-2">
               <div className="text-lg font-extrabold">{counts.mantido}</div>
-              <div className="text-[10px] text-blue-200 uppercase">Mantidos</div>
+              <div className="text-[10px] text-purple-200 uppercase">Mantidos</div>
             </div>
             <div className="rounded-xl bg-emerald-500/25 px-3 py-2">
               <div className="text-lg font-extrabold text-emerald-200">{counts.novo}</div>
@@ -168,7 +168,7 @@ export default function EditaisPage() {
         <div className="lg:col-span-8 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-4 rounded-2xl border border-slate-200/80">
             <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <FileSearch className="h-4 w-4 text-blue-700" />
+              <FileSearch className="h-4 w-4 text-violet-700" />
               Relatório de Diferenças ({filteredTopics.length})
             </span>
             <div className="flex flex-wrap gap-1.5">
@@ -187,7 +187,7 @@ export default function EditaisPage() {
                   onClick={() => setDiffFilter(tab.id)}
                   className={`rounded-full px-3 py-1 text-xs font-semibold cursor-pointer ${
                     diffFilter === tab.id
-                      ? "bg-[#0F294A] text-white"
+                      ? "bg-[#3B1569] text-white"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
@@ -232,7 +232,7 @@ export default function EditaisPage() {
                           setScheduledTopicId(topic.id);
                           setTimeout(() => setScheduledTopicId(null), 2500);
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-700 cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-violet-50 hover:text-violet-700 cursor-pointer"
                       >
                         <CalendarPlus className="h-3.5 w-3.5" />
                         {scheduledTopicId === topic.id ? "Agendado!" : "Agendar estudo"}
@@ -256,7 +256,7 @@ export default function EditaisPage() {
                   )}
 
                   {topic.diffNote && (
-                    <p className="text-xs text-slate-600 bg-slate-50 border-l-2 border-blue-600 pl-3 py-1">
+                    <p className="text-xs text-slate-600 bg-slate-50 border-l-2 border-violet-600 pl-3 py-1">
                       {topic.diffNote}
                     </p>
                   )}
@@ -273,7 +273,7 @@ export default function EditaisPage() {
         >
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <FileUp className="h-4 w-4 text-blue-700" />
+              <FileUp className="h-4 w-4 text-violet-700" />
               Importar Edital (PDF)
             </h2>
             <ProvenanceTag provenance="user_reviewed" />
@@ -283,9 +283,9 @@ export default function EditaisPage() {
             Processamento local via PDF.js no navegador — sem custo de API e sem bloquear a interface.
           </p>
 
-          <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center cursor-pointer hover:border-blue-500 hover:bg-blue-50/30 transition">
+          <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center cursor-pointer hover:border-violet-500 hover:bg-violet-50/30 transition">
             {pdfProgress !== null ? (
-              <div className="flex items-center gap-2 text-xs font-bold text-blue-700">
+              <div className="flex items-center gap-2 text-xs font-bold text-violet-700">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Lendo PDF ({pdfProgress}%)...
               </div>
@@ -340,14 +340,14 @@ export default function EditaisPage() {
           </div>
 
           {importStatus && (
-            <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs text-blue-900">
+            <div className="rounded-xl bg-violet-50 border border-violet-200 p-3 text-xs text-violet-900">
               {importStatus}
             </div>
           )}
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#0F294A] py-2.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+            className="w-full rounded-xl bg-[#3B1569] py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
           >
             Extrair Tópicos e Comparar com Edital Anterior
           </button>

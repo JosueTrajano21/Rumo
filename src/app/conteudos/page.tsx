@@ -41,7 +41,7 @@ const STATUS_META: Record<
   },
   em_andamento: {
     label: "Em andamento",
-    cls: "bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-200",
+    cls: "bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200",
   },
   estudado: {
     label: "Estudado",
@@ -238,7 +238,7 @@ export default function ConteudosEquivalenciasPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400">
             Equivalência Inteligente & Controle Granular
           </span>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
@@ -281,7 +281,7 @@ export default function ConteudosEquivalenciasPage() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3 border-b border-slate-200/80 dark:border-slate-800">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-blue-700 dark:text-blue-400" />
+              <GitBranch className="h-4 w-4 text-violet-700 dark:text-violet-400" />
               Contabilização Global Real vs Progresso por Concurso
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -290,7 +290,7 @@ export default function ConteudosEquivalenciasPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <div className="rounded-xl bg-[#0F294A] text-white px-4 py-2">
+            <div className="rounded-xl bg-[#3B1569] text-white px-4 py-2">
               <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
                 Total Geral Real (sem duplicar)
               </div>
@@ -312,15 +312,15 @@ export default function ConteudosEquivalenciasPage() {
                 onClick={() => setActiveContest(item.contest.id)}
                 className={`rounded-xl p-3.5 text-left border transition cursor-pointer ${
                   isActive
-                    ? "bg-blue-50/70 dark:bg-blue-950/40 border-blue-500 ring-1 ring-blue-500/30"
-                    : "bg-slate-50/60 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-blue-300"
+                    ? "bg-violet-50/70 dark:bg-violet-950/40 border-violet-500 ring-1 ring-violet-500/30"
+                    : "bg-slate-50/60 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:border-violet-300"
                 }`}
               >
                 <div className="flex items-center justify-between gap-1 mb-1.5">
                   <span className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
                     {item.contest.shortName}
                   </span>
-                  <span className="text-[11px] font-bold text-blue-700 dark:text-blue-300 tabular-nums">
+                  <span className="text-[11px] font-bold text-violet-700 dark:text-violet-300 tabular-nums">
                     {item.coveragePercent}%
                   </span>
                 </div>
@@ -358,7 +358,7 @@ export default function ConteudosEquivalenciasPage() {
           onClick={() => setTab("hierarquia")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
             tab === "hierarquia"
-              ? "bg-[#0F294A] text-white shadow-xs"
+              ? "bg-[#3B1569] text-white shadow-xs"
               : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
           }`}
         >
@@ -370,14 +370,14 @@ export default function ConteudosEquivalenciasPage() {
           onClick={() => setTab("equivalencias")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
             tab === "equivalencias"
-              ? "bg-[#0F294A] text-white shadow-xs"
+              ? "bg-[#3B1569] text-white shadow-xs"
               : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
           }`}
         >
           <GitBranch className="h-3.5 w-3.5" />
           Matriz de Equivalências entre Editais
           {pendingAiEquivalences.length > 0 && (
-            <span className="rounded-full bg-amber-400 text-[#0F294A] px-1.5 py-0.5 text-[10px] font-extrabold">
+            <span className="rounded-full bg-amber-400 text-[#3B1569] px-1.5 py-0.5 text-[10px] font-extrabold">
               {pendingAiEquivalences.length} IA
             </span>
           )}
@@ -417,7 +417,7 @@ export default function ConteudosEquivalenciasPage() {
                   onClick={() => setStatusFilter(pill.id)}
                   className={`rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
                     statusFilter === pill.id
-                      ? "bg-[#0F294A] text-white"
+                      ? "bg-[#3B1569] text-white"
                       : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                   }`}
                 >
@@ -428,7 +428,7 @@ export default function ConteudosEquivalenciasPage() {
           </div>
 
           {activeContestSummary && (
-            <div className="rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950 dark:text-blue-200">
+            <div className="rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200/80 dark:border-violet-900 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-violet-950 dark:text-violet-200">
               <span>
                 <strong>Edital {activeContest.name}:</strong> {activeContestSummary.coveredUnits} de{" "}
                 {activeContestSummary.totalEditalUnits} unidades (assuntos/subassuntos) iniciadas ou
@@ -642,13 +642,13 @@ export default function ConteudosEquivalenciasPage() {
                                       title: tNode.topic.name,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#3B1569] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
                                 >
                                   <Plus className="h-3.5 w-3.5" /> Estudar assunto
                                 </button>
                                 <Link
                                   href={`/questoes?areas=${activeContest.area}&topic=${encodeURIComponent(tNode.topic.name)}`}
-                                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700"
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-slate-700"
                                 >
                                   <BookOpenCheck className="h-3.5 w-3.5" /> Praticar Questões
                                 </Link>
@@ -707,7 +707,7 @@ export default function ConteudosEquivalenciasPage() {
                                           {stNode.linkedContests.map((lc) => (
                                             <span
                                               key={lc.contestId}
-                                              className="rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800 dark:text-blue-300"
+                                              className="rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-1.5 py-0.5 text-[10px] font-semibold text-violet-800 dark:text-violet-300"
                                             >
                                               {lc.contestShortName}
                                             </span>
@@ -726,7 +726,7 @@ export default function ConteudosEquivalenciasPage() {
                                             subtopicName: stNode.subtopic.name,
                                           })
                                         }
-                                        className="inline-flex items-center gap-1 rounded-lg border border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/60 px-3 py-1.5 text-[11px] font-bold text-blue-800 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/60 shrink-0 self-start md:self-center cursor-pointer"
+                                        className="inline-flex items-center gap-1 rounded-lg border border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/60 px-3 py-1.5 text-[11px] font-bold text-violet-800 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/60 shrink-0 self-start md:self-center cursor-pointer"
                                       >
                                         <Plus className="h-3 w-3" /> Estudar subassunto
                                       </button>
@@ -923,7 +923,7 @@ export default function ConteudosEquivalenciasPage() {
                                 setNewSubModalTopicId(topic.id);
                                 setNewSubContests(Array.from(linkedTopicContests));
                               }}
-                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-slate-800 cursor-pointer"
                             >
                               <Plus className="h-3 w-3" /> Subassunto
                             </button>
@@ -973,7 +973,7 @@ export default function ConteudosEquivalenciasPage() {
                                       }
                                       className={`h-5 w-5 rounded-md inline-flex items-center justify-center transition cursor-pointer ${
                                         isChecked
-                                          ? "bg-blue-600 text-white hover:bg-blue-700"
+                                          ? "bg-violet-600 text-white hover:bg-violet-700"
                                           : "bg-slate-200/70 dark:bg-slate-700 text-slate-400 hover:bg-slate-300"
                                       }`}
                                     >
@@ -992,7 +992,7 @@ export default function ConteudosEquivalenciasPage() {
                                     <button
                                       type="button"
                                       onClick={() => setEditingEq(firstEq)}
-                                      className="text-[11px] font-semibold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                                      className="text-[11px] font-semibold text-violet-700 dark:text-violet-400 hover:underline cursor-pointer"
                                     >
                                       Editar rótulo
                                     </button>
@@ -1039,7 +1039,7 @@ export default function ConteudosEquivalenciasPage() {
             </div>
 
             {/* Preview de propagação sem duplicação */}
-            <div className="rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 p-3 text-xs text-blue-950 dark:text-blue-200 space-y-1">
+            <div className="rounded-xl bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-800 p-3 text-xs text-violet-950 dark:text-violet-200 space-y-1">
               <div className="font-bold">Propagação automática (sem duplicar total geral):</div>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {getContestsForCanonicalContent(
@@ -1051,7 +1051,7 @@ export default function ConteudosEquivalenciasPage() {
                   return (
                     <span
                       key={cid}
-                      className="rounded-md bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-700 px-2 py-0.5 text-[11px] font-bold text-blue-800 dark:text-blue-300"
+                      className="rounded-md bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-700 px-2 py-0.5 text-[11px] font-bold text-violet-800 dark:text-violet-300"
                     >
                       {c?.shortName}
                     </span>
@@ -1122,7 +1122,7 @@ export default function ConteudosEquivalenciasPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                className="rounded-xl bg-[#3B1569] px-4 py-2 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
               >
                 Registrar e Atualizar Concursos
               </button>
@@ -1195,7 +1195,7 @@ export default function ConteudosEquivalenciasPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white cursor-pointer"
+                  className="rounded-xl bg-[#3B1569] px-4 py-2 text-xs font-bold text-white cursor-pointer"
                 >
                   Salvar e Validar
                 </button>
@@ -1247,7 +1247,7 @@ export default function ConteudosEquivalenciasPage() {
                       }
                       className={`rounded-lg px-3 py-1.5 text-xs font-bold border transition cursor-pointer ${
                         selected
-                          ? "bg-[#0F294A] text-white border-[#0F294A]"
+                          ? "bg-[#3B1569] text-white border-[#3B1569]"
                           : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                       }`}
                     >
@@ -1267,7 +1267,7 @@ export default function ConteudosEquivalenciasPage() {
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white cursor-pointer"
+                className="rounded-xl bg-[#3B1569] px-4 py-2 text-xs font-bold text-white cursor-pointer"
               >
                 Criar Subassunto
               </button>

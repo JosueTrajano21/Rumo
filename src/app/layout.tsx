@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0F294A",
+  themeColor: "#3B1569",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var m=localStorage.getItem('rumo_qopm_theme')||'light';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d);document.documentElement.style.colorScheme=d?'dark':'light';}catch(e){}})();`;
@@ -51,7 +51,7 @@ export default function RootLayout({
     >
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-[#F4F6FA] dark:bg-[#0B1220] text-slate-900 dark:text-slate-100 antialiased transition-colors duration-200"
+        className="min-h-screen bg-[#F7F4FC] dark:bg-[#0E0A1B] text-slate-900 dark:text-slate-100 antialiased transition-colors duration-200"
       >
         <script
           id="rumo-theme-init"

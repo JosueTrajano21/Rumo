@@ -63,7 +63,7 @@ export default function DesempenhoPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400">
             RF08 & Seção 3 · Gráficos + Desempenho por Assunto e Subassunto
           </span>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
@@ -89,7 +89,7 @@ export default function DesempenhoPage() {
               onClick={() => setPeriod(p.id)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                 period === p.id
-                  ? "bg-[#0F294A] text-white"
+                  ? "bg-[#3B1569] text-white"
                   : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
               }`}
             >
@@ -102,7 +102,7 @@ export default function DesempenhoPage() {
       {/* Faixa Total Geral Real vs Concurso Ativo */}
       <div className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-          <GitBranch className="h-4 w-4 text-blue-700 dark:text-blue-400 shrink-0" />
+          <GitBranch className="h-4 w-4 text-violet-700 dark:text-violet-400 shrink-0" />
           <span>
             <strong>Total Geral Real (1× sem duplicidade):</strong>{" "}
             {formatMinutesToHours(globalAccounting.realTotalMinutes)} ·{" "}
@@ -111,7 +111,7 @@ export default function DesempenhoPage() {
         </div>
         <Link
           href="/conteudos"
-          className="font-bold text-blue-700 dark:text-blue-400 hover:underline"
+          className="font-bold text-violet-700 dark:text-violet-400 hover:underline"
         >
           Ver matriz de equivalências →
         </Link>
@@ -236,7 +236,7 @@ export default function DesempenhoPage() {
                   onClick={() => setTimeline(t)}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-semibold capitalize cursor-pointer ${
                     timeline === t
-                      ? "bg-white dark:bg-slate-900 text-[#0F294A] dark:text-white shadow-xs"
+                      ? "bg-white dark:bg-slate-900 text-[#3B1569] dark:text-white shadow-xs"
                       : "text-slate-500"
                   }`}
                 >
@@ -319,7 +319,7 @@ export default function DesempenhoPage() {
           </div>
           <Link
             href="/conteudos"
-            className="text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline"
+            className="text-xs font-bold text-violet-700 dark:text-violet-400 hover:underline"
           >
             Abrir gestão completa →
           </Link>

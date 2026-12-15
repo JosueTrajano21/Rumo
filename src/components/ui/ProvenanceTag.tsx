@@ -14,7 +14,7 @@ export function ProvenanceTag({ provenance }: { provenance: DataProvenance }) {
   }
   if (provenance === "user_reviewed") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 ring-1 ring-inset ring-blue-600/20">
+      <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2.5 py-0.5 text-[11px] font-semibold text-violet-700 ring-1 ring-inset ring-violet-600/20">
         <UserCheck className="h-3 w-3" />
         Revisado
       </span>

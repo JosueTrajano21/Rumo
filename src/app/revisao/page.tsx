@@ -81,7 +81,7 @@ export default function RevisaoPage() {
             onClick={() => setTab(t.id)}
             className={`rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
               tab === t.id
-                ? "bg-[#0F294A] text-white shadow-xs"
+                ? "bg-[#3B1569] text-white shadow-xs"
                 : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
           >
@@ -162,7 +162,7 @@ export default function RevisaoPage() {
                         setExpandedId(isExpanded ? null : rev.id);
                         setShowAnswerId(null);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#3B1569] px-4 py-2 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       {isExpanded ? "Fechar revisão" : "Iniciar revisão"}
@@ -199,7 +199,7 @@ export default function RevisaoPage() {
                           <button
                             type="button"
                             onClick={() => setShowAnswerId(rev.id)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-800 hover:bg-blue-100 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300 bg-violet-50 px-4 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100 cursor-pointer"
                           >
                             <Eye className="h-3.5 w-3.5" /> Revelar gabarito oficial e explicação
                           </button>
@@ -210,7 +210,7 @@ export default function RevisaoPage() {
                             </div>
                             <p>{question.answerKey.explanation}</p>
                             {question.answerKey.legalReference && (
-                              <p className="text-blue-800 font-medium">
+                              <p className="text-violet-800 font-medium">
                                 Fundamentação: {question.answerKey.legalReference}
                               </p>
                             )}
@@ -233,7 +233,7 @@ export default function RevisaoPage() {
                           [
                             { id: "errei", label: "Errei (D+1)", cls: "bg-rose-600 hover:bg-rose-700 text-white" },
                             { id: "dificil", label: "Difícil", cls: "bg-amber-500 hover:bg-amber-600 text-white" },
-                            { id: "bom", label: "Bom", cls: "bg-blue-600 hover:bg-blue-700 text-white" },
+                            { id: "bom", label: "Bom", cls: "bg-violet-600 hover:bg-violet-700 text-white" },
                             { id: "facil", label: "Dominei (Fácil)", cls: "bg-emerald-600 hover:bg-emerald-700 text-white" },
                           ] as const
                         ).map((btn) => (

@@ -50,10 +50,10 @@ export default function EvolucaoPage() {
       </div>
 
       {/* Hero Patente Atual */}
-      <section className="rounded-3xl bg-gradient-to-br from-[#0F294A] via-[#153560] to-[#1D467C] p-6 sm:p-8 text-white shadow-lg">
+      <section className="rounded-3xl bg-gradient-to-br from-[#3B1569] via-[#4A1C82] to-[#5B21B6] p-6 sm:p-8 text-white shadow-lg">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#0F294A] flex items-center justify-center shadow-lg shrink-0">
+            <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#3B1569] flex items-center justify-center shadow-lg shrink-0">
               <Shield className="h-8 w-8 stroke-[2.2]" />
             </div>
             <div>
@@ -63,7 +63,7 @@ export default function EvolucaoPage() {
               <h2 className="text-xl sm:text-2xl font-extrabold mt-0.5">
                 {metrics.personalRank.rankTitle}
               </h2>
-              <p className="text-xs text-blue-200 mt-1">
+              <p className="text-xs text-purple-200 mt-1">
                 {metrics.personalRank.nextRankTitle
                   ? `Faltam ${metrics.personalRank.xpToNext} XP para alcançar ${metrics.personalRank.nextRankTitle}`
                   : "Nível máximo pessoal alcançado!"}
@@ -75,12 +75,12 @@ export default function EvolucaoPage() {
             <div className="font-mono-num text-3xl sm:text-4xl font-extrabold text-amber-300">
               {metrics.personalRank.xp} XP
             </div>
-            <div className="text-xs text-blue-200 mt-0.5">Pontuação pessoal acumulada</div>
+            <div className="text-xs text-purple-200 mt-0.5">Pontuação pessoal acumulada</div>
           </div>
         </div>
 
         <div className="mt-6">
-          <div className="flex justify-between text-xs text-blue-200 mb-1.5">
+          <div className="flex justify-between text-xs text-purple-200 mb-1.5">
             <span>Progresso no nível atual</span>
             <span className="font-bold text-white">{metrics.personalRank.progressPercent}%</span>
           </div>
@@ -145,7 +145,7 @@ export default function EvolucaoPage() {
                 className="flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 border border-slate-100"
               >
                 <span className="text-slate-700 font-medium">{row.label}</span>
-                <span className="font-mono-num font-bold text-[#0F294A]">+{row.pts} XP</span>
+                <span className="font-mono-num font-bold text-[#3B1569]">+{row.pts} XP</span>
               </div>
             ))}
           </div>

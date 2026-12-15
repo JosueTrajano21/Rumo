@@ -323,7 +323,7 @@ export default function QuestoesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400">
             RF03, RF04 & Acervo 100% Oficial Verificado (Seleção Múltipla)
           </span>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5">
@@ -336,7 +336,7 @@ export default function QuestoesPage() {
         </div>
         <Link
           href="/admin-provas"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0F294A] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#173B66] transition self-start sm:self-auto"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#3B1569] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#4E1F88] transition self-start sm:self-auto"
         >
           <BookOpenCheck className="h-4 w-4" />
           Importar Provas Oficiais (PDF)
@@ -350,7 +350,7 @@ export default function QuestoesPage() {
           onClick={() => setViewTab("questions")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition cursor-pointer ${
             viewTab === "questions"
-              ? "bg-[#0F294A] text-white shadow-xs"
+              ? "bg-[#3B1569] text-white shadow-xs"
               : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300"
           }`}
         >
@@ -394,7 +394,7 @@ export default function QuestoesPage() {
                 originContests: ["PMPE — Oficial Combatente"],
               }))
             }
-            className="rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 px-3 py-2 text-[11px] font-bold text-blue-900 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer"
+            className="rounded-xl bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-800 px-3 py-2 text-[11px] font-bold text-violet-900 dark:text-violet-200 hover:bg-violet-100 dark:hover:bg-violet-900/50 cursor-pointer"
           >
             Atalho: Só PMPE Oficial
           </button>
@@ -430,10 +430,10 @@ export default function QuestoesPage() {
         <div className="px-4 sm:px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              <Filter className="h-3.5 w-3.5 text-blue-700 dark:text-blue-400" />
+              <Filter className="h-3.5 w-3.5 text-violet-700 dark:text-violet-400" />
               Filtros Múltiplos
             </span>
-            <span className="rounded-full bg-[#0F294A] text-white px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
+            <span className="rounded-full bg-[#3B1569] text-white px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
               {activeFiltersCount} ativo(s)
             </span>
             <span className="rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 px-2.5 py-0.5 text-[11px] font-bold tabular-nums">
@@ -480,18 +480,18 @@ export default function QuestoesPage() {
         {showPresetForm && (
           <form
             onSubmit={handleSavePreset}
-            className="px-4 sm:px-5 py-3 bg-blue-50/70 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-800 flex flex-wrap items-center gap-2"
+            className="px-4 sm:px-5 py-3 bg-violet-50/70 dark:bg-violet-950/40 border-b border-violet-200 dark:border-violet-800 flex flex-wrap items-center gap-2"
           >
             <input
               required
               value={presetName}
               onChange={(e) => setPresetName(e.target.value)}
               placeholder="Nome do preset (ex.: PMPE + PMGO · Direito Constitucional)"
-              className="flex-1 min-w-[220px] rounded-xl border border-blue-200 dark:border-blue-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs"
+              className="flex-1 min-w-[220px] rounded-xl border border-violet-200 dark:border-violet-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs"
             />
             <button
               type="submit"
-              className="rounded-xl bg-[#0F294A] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+              className="rounded-xl bg-[#3B1569] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
             >
               Salvar combinação
             </button>
@@ -555,7 +555,7 @@ export default function QuestoesPage() {
                   <button
                     type="button"
                     onClick={handleClearAllUnscoped}
-                    className="text-[11px] font-semibold text-slate-500 hover:text-blue-700 cursor-pointer"
+                    className="text-[11px] font-semibold text-slate-500 hover:text-violet-700 cursor-pointer"
                   >
                     Liberar todas as áreas
                   </button>
@@ -578,8 +578,8 @@ export default function QuestoesPage() {
                       }
                       className={`rounded-xl px-3 py-1.5 text-xs font-bold border transition cursor-pointer ${
                         selected
-                          ? "bg-[#0F294A] text-amber-300 border-[#0F294A] shadow-xs"
-                          : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-400"
+                          ? "bg-[#3B1569] text-amber-300 border-[#3B1569] shadow-xs"
+                          : "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-violet-400"
                       }`}
                     >
                       {EXAM_AREA_LABELS[a.id]}{" "}
@@ -610,10 +610,10 @@ export default function QuestoesPage() {
                       }
                       className={`rounded-full px-3 py-1 text-xs font-semibold border transition cursor-pointer ${
                         selected
-                          ? "bg-blue-700 text-white border-blue-700"
+                          ? "bg-violet-700 text-white border-violet-700"
                           : b.count === 0
                           ? "bg-slate-50/50 dark:bg-slate-900 text-slate-400 border-slate-200/70 dark:border-slate-800"
-                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-blue-400"
+                          : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-violet-400"
                       }`}
                     >
                       {b.name} <span className="opacity-75 tabular-nums">({b.count})</span>
@@ -745,7 +745,7 @@ export default function QuestoesPage() {
                         }
                         className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border cursor-pointer tabular-nums ${
                           on
-                            ? "bg-[#0F294A] text-white border-[#0F294A]"
+                            ? "bg-[#3B1569] text-white border-[#3B1569]"
                             : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700"
                         }`}
                       >
@@ -845,7 +845,7 @@ export default function QuestoesPage() {
                       }
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold border cursor-pointer ${
                         on
-                          ? "bg-[#0F294A] text-white border-[#0F294A]"
+                          ? "bg-[#3B1569] text-white border-[#3B1569]"
                           : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                       }`}
                     >
@@ -1194,12 +1194,12 @@ export default function QuestoesPage() {
 
 function ActiveChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 dark:bg-blue-950/70 text-blue-900 dark:text-blue-200 px-2.5 py-0.5 font-semibold">
+    <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 dark:bg-violet-950/70 text-violet-900 dark:text-violet-200 px-2.5 py-0.5 font-semibold">
       {label}
       <button
         type="button"
         onClick={onRemove}
-        className="rounded-full p-0.5 hover:bg-blue-200 dark:hover:bg-blue-900 cursor-pointer"
+        className="rounded-full p-0.5 hover:bg-violet-200 dark:hover:bg-violet-900 cursor-pointer"
       >
         <X className="h-3 w-3" />
       </button>
@@ -1260,7 +1260,7 @@ function QuestionCard({
       {/* Top Meta Strip (Seção 13: Área, Concurso de origem, Banca, Ano, Nº, Caderno, Situação) */}
       <div className="px-5 py-3.5 bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono-num text-xs font-bold text-[#0F294A] dark:text-blue-200 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+          <span className="font-mono-num text-xs font-bold text-[#3B1569] dark:text-violet-200 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
             {question.code}
           </span>
           <span
@@ -1276,7 +1276,7 @@ function QuestionCard({
             {question.originContestName || question.originLabel} · {boardName} · {question.year}
           </span>
           {question.bookletType && (
-            <span className="rounded-md bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-2 py-0.5 text-[10px] font-semibold text-blue-800 dark:text-blue-200">
+            <span className="rounded-md bg-violet-50 dark:bg-violet-950/60 border border-violet-200 dark:border-violet-800 px-2 py-0.5 text-[10px] font-semibold text-violet-800 dark:text-violet-200">
               {question.bookletType}
               {question.questionNumber ? ` · Q${String(question.questionNumber).padStart(2, "0")}` : ""}
             </span>
@@ -1345,7 +1345,7 @@ function QuestionCard({
           {question.subtopicName && (
             <>
               <span>→</span>
-              <span className="font-semibold text-blue-700 dark:text-blue-400">
+              <span className="font-semibold text-violet-700 dark:text-violet-400">
                 {question.subtopicName}
               </span>
             </>
@@ -1399,7 +1399,7 @@ function QuestionCard({
             const isStruck = !!struck[alt.letter];
 
             let borderClass =
-              "border-slate-200 dark:border-slate-700 hover:border-blue-300 hover:bg-blue-50/30 dark:hover:bg-slate-800/70";
+              "border-slate-200 dark:border-slate-700 hover:border-violet-300 hover:bg-violet-50/30 dark:hover:bg-slate-800/70";
             if (isCorrectLetter) {
               borderClass =
                 "border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/50 ring-1 ring-emerald-500/30";
@@ -1408,7 +1408,7 @@ function QuestionCard({
                 "border-rose-400 bg-rose-50/70 dark:bg-rose-950/50 ring-1 ring-rose-400/30";
             } else if (isSelected) {
               borderClass =
-                "border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 ring-1 ring-blue-600/20";
+                "border-violet-600 bg-violet-50/60 dark:bg-violet-950/40 ring-1 ring-violet-600/20";
             }
 
             return (
@@ -1429,7 +1429,7 @@ function QuestionCard({
                         : isWrongSelected
                         ? "bg-rose-600 text-white"
                         : isSelected
-                        ? "bg-[#0F294A] text-white"
+                        ? "bg-[#3B1569] text-white"
                         : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                     }`}
                   >
@@ -1485,7 +1485,7 @@ function QuestionCard({
                 type="checkbox"
                 checked={hadDifficulty}
                 onChange={(e) => setHadDifficulty(e.target.checked)}
-                className="rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+                className="rounded border-slate-300 text-violet-700 focus:ring-violet-600"
               />
               Marcar que tive dúvida/dificuldade (envia para Revisão Espaçada)
             </label>
@@ -1494,7 +1494,7 @@ function QuestionCard({
               type="button"
               disabled={!selected}
               onClick={handleConfirm}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0F294A] px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#173B66] disabled:opacity-40 transition cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#3B1569] px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#4E1F88] disabled:opacity-40 transition cursor-pointer"
             >
               Responder e Conferir Gabarito
             </button>
@@ -1537,7 +1537,7 @@ function QuestionCard({
             </div>
 
             <div className="rounded-xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-700 space-y-2">
-              <div className="text-xs font-bold uppercase tracking-wider text-[#0F294A] dark:text-blue-300">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#3B1569] dark:text-violet-300">
                 Explicação / Referência do Gabarito Oficial
               </div>
               <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
@@ -1546,9 +1546,9 @@ function QuestionCard({
             </div>
 
             {(question.answerKey.legalReference || question.answerKey.bibliographicReference) && (
-              <div className="rounded-xl bg-blue-50/70 dark:bg-blue-950/40 p-3.5 border border-blue-200/70 dark:border-blue-800 flex items-start gap-2.5">
-                <Scale className="h-4 w-4 text-blue-700 dark:text-blue-400 shrink-0 mt-0.5" />
-                <div className="text-xs text-blue-950 dark:text-blue-200 space-y-1">
+              <div className="rounded-xl bg-violet-50/70 dark:bg-violet-950/40 p-3.5 border border-violet-200/70 dark:border-violet-800 flex items-start gap-2.5">
+                <Scale className="h-4 w-4 text-violet-700 dark:text-violet-400 shrink-0 mt-0.5" />
+                <div className="text-xs text-violet-950 dark:text-violet-200 space-y-1">
                   {question.answerKey.legalReference && (
                     <p>
                       <strong>Fundamentação legal:</strong> {question.answerKey.legalReference}
@@ -1569,7 +1569,7 @@ function QuestionCard({
                 <button
                   type="button"
                   onClick={() => setShowWrongDetails((v) => !v)}
-                  className="text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-blue-700 mb-2 cursor-pointer"
+                  className="text-xs font-bold text-slate-700 dark:text-slate-200 hover:text-violet-700 mb-2 cursor-pointer"
                 >
                   {showWrongDetails ? "▾" : "▸"} Justificativas oficiais das alternativas
                 </button>
@@ -1651,7 +1651,7 @@ function QuestionCard({
                   href={question.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-violet-700 dark:text-violet-400 hover:underline"
                 >
                   Fonte oficial <ExternalLink className="h-3 w-3" />
                 </a>

@@ -272,14 +272,14 @@ export default function RedefinirSenhaPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0B1E38] via-[#0F294A] to-[#173B66] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-[#1E0A3C] via-[#3B1569] to-[#542294] flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-7 sm:p-8 shadow-2xl border border-white/15 space-y-5">
         <div className="flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F294A] flex items-center justify-center">
+          <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#2E1059] flex items-center justify-center">
             <Shield className="h-5 w-5 stroke-[2.3]" />
           </div>
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400 flex items-center gap-1">
+            <div className="text-xs font-bold uppercase tracking-wider text-violet-700 dark:text-violet-400 flex items-center gap-1">
               <KeyRound className="h-3.5 w-3.5" /> Recuperação Segura
             </div>
             <h1 className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
@@ -297,7 +297,7 @@ export default function RedefinirSenhaPage() {
 
         {configured && checkingLink && (
           <div className="rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 text-xs text-slate-600 dark:text-slate-300 flex items-center gap-2.5">
-            <RefreshCw className="h-4 w-4 animate-spin text-blue-600 dark:text-blue-400 shrink-0" />
+            <RefreshCw className="h-4 w-4 animate-spin text-violet-600 dark:text-violet-400 shrink-0" />
             <span>Validando link seguro do Supabase Auth...</span>
           </div>
         )}
@@ -374,7 +374,7 @@ export default function RedefinirSenhaPage() {
               <button
                 type="submit"
                 disabled={loading || !configured}
-                className="w-full rounded-xl bg-[#0F294A] py-2.5 text-sm font-bold text-white hover:bg-[#173B66] disabled:opacity-50 cursor-pointer"
+                className="w-full rounded-xl bg-[#3B1569] py-2.5 text-sm font-bold text-white hover:bg-[#4E1F88] disabled:opacity-50 cursor-pointer"
               >
                 {loading ? "Salvando..." : "Salvar Nova Senha"}
               </button>
@@ -427,7 +427,7 @@ export default function RedefinirSenhaPage() {
               <button
                 type="submit"
                 disabled={resendLoading}
-                className="w-full rounded-xl bg-[#0F294A] py-2.5 text-sm font-bold text-white hover:bg-[#173B66] disabled:opacity-50 cursor-pointer"
+                className="w-full rounded-xl bg-[#3B1569] py-2.5 text-sm font-bold text-white hover:bg-[#4E1F88] disabled:opacity-50 cursor-pointer"
               >
                 {resendLoading ? "Enviando novo link..." : "Enviar Novo Link Agora"}
               </button>
@@ -438,7 +438,7 @@ export default function RedefinirSenhaPage() {
         <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-center">
           <Link
             href="/"
-            className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+            className="text-xs font-semibold text-violet-700 dark:text-violet-400 hover:underline"
           >
             {status?.type === "ok" ? "Entrar na plataforma →" : "Voltar para a plataforma"}
           </Link>

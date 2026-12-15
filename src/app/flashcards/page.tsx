@@ -131,7 +131,7 @@ export default function FlashcardsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
+          <span className="text-xs font-bold uppercase tracking-wider text-violet-700">
             RF11 · Memorização Ativa
           </span>
           <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
@@ -160,7 +160,7 @@ export default function FlashcardsPage() {
               setCardIndex(0);
               setFlipped(false);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#173B66] disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#3B1569] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] disabled:opacity-40 cursor-pointer"
           >
             <Layers className="h-4 w-4" />
             {studyMode ? "Voltar para lista" : `Estudar agora (${pendingCards.length} pendentes)`}
@@ -188,10 +188,10 @@ export default function FlashcardsPage() {
 
           <div
             onClick={() => setFlipped((f) => !f)}
-            className="min-h-[260px] rounded-3xl bg-white border-2 border-slate-200 shadow-md p-6 sm:p-8 flex flex-col justify-between cursor-pointer hover:border-blue-400 transition"
+            className="min-h-[260px] rounded-3xl bg-white border-2 border-slate-200 shadow-md p-6 sm:p-8 flex flex-col justify-between cursor-pointer hover:border-violet-400 transition"
           >
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-violet-700">
                 {flipped ? "Verso · Resposta" : "Frente · Pergunta"}
               </span>
               <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
@@ -205,7 +205,7 @@ export default function FlashcardsPage() {
                 {flipped ? currentCard.back : currentCard.front}
               </p>
               {flipped && currentCard.legalBasis && (
-                <p className="text-xs font-semibold text-blue-800 bg-blue-50 inline-block px-3 py-1 rounded-full">
+                <p className="text-xs font-semibold text-violet-800 bg-violet-50 inline-block px-3 py-1 rounded-full">
                   Fundamentação: {currentCard.legalBasis}
                 </p>
               )}
@@ -345,7 +345,7 @@ export default function FlashcardsPage() {
             className="lg:col-span-4 rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs space-y-3.5 h-fit"
           >
             <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-              <Plus className="h-4 w-4 text-blue-700" />
+              <Plus className="h-4 w-4 text-violet-700" />
               Novo Flashcard Manual
             </div>
 
@@ -413,7 +413,7 @@ export default function FlashcardsPage() {
 
             <button
               type="submit"
-              className="w-full rounded-xl bg-[#0F294A] py-2.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+              className="w-full rounded-xl bg-[#3B1569] py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
             >
               Criar Flashcard
             </button>

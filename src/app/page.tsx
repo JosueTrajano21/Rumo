@@ -100,7 +100,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Hero Banner */}
-      <section className="rounded-3xl bg-gradient-to-r from-[#0F294A] via-[#13335C] to-[#1A4375] p-6 sm:p-7 text-white shadow-lg relative overflow-hidden">
+      <section className="rounded-3xl bg-gradient-to-r from-[#3B1569] via-[#4A1C82] to-[#5B21B6] p-6 sm:p-7 text-white shadow-lg relative overflow-hidden">
         <div className="absolute right-0 top-0 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
@@ -111,7 +111,7 @@ export default function DashboardPage() {
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Olá, {db.user.displayName}! Foco na sua evolução real.
             </h1>
-            <p className="text-sm text-blue-100/90 leading-relaxed">
+            <p className="text-sm text-purple-100/90 leading-relaxed">
               {metrics.pendingReviewsCount > 0 || metrics.pendingErrorsCount > 0
                 ? `Você tem ${metrics.pendingReviewsCount} revisão(ões) espaçada(s) e ${metrics.pendingErrorsCount} erro(s) pendente(s) no Caderno de Erros para consolidar hoje.`
                 : `Suas revisões estão em dia! Excelente ritmo de preparação para ${activeContest.shortName}.`}
@@ -121,7 +121,7 @@ export default function DashboardPage() {
           <div className="flex flex-wrap gap-2.5">
             <Link
               href="/questoes"
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs sm:text-sm font-bold text-[#0F294A] hover:bg-amber-300 transition shadow-sm"
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs sm:text-sm font-bold text-[#3B1569] hover:bg-amber-300 transition shadow-sm"
             >
               <BookOpenCheck className="h-4 w-4" />
               Resolver Questões
@@ -154,13 +154,13 @@ export default function DashboardPage() {
       {/* Faixa de Equivalência & Total Geral Real (sem duplicação — Seções 2 e 3) */}
       <section className="rounded-2xl bg-white dark:bg-slate-900 p-4 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div className="flex items-start sm:items-center gap-3">
-          <div className="h-9 w-9 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 flex items-center justify-center shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
             <GitBranch className="h-4 w-4" />
           </div>
           <div className="text-xs">
             <div className="font-bold text-slate-900 dark:text-slate-100">
               Total Geral Real (1× sem duplicidade):{" "}
-              <span className="font-mono-num text-blue-700 dark:text-blue-400">
+              <span className="font-mono-num text-violet-700 dark:text-violet-400">
                 {formatMinutesToHours(globalAccounting.realTotalMinutes)} ·{" "}
                 {globalAccounting.realTotalQuestions} questões ({globalAccounting.realAccuracyPercent}%)
               </span>
@@ -173,7 +173,7 @@ export default function DashboardPage() {
         </div>
         <Link
           href="/conteudos"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-blue-50 dark:hover:bg-slate-700 transition self-start md:self-auto shrink-0"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-violet-50 dark:hover:bg-slate-700 transition self-start md:self-auto shrink-0"
         >
           Assuntos, Subassuntos & Equivalências <ArrowRight className="h-3.5 w-3.5" />
         </Link>
@@ -201,7 +201,7 @@ export default function DashboardPage() {
             <div className="flex items-center gap-2">
               <Link
                 href="/incidencia"
-                className="rounded-xl bg-[#0F294A] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#173B66]"
+                className="rounded-xl bg-[#3B1569] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4E1F88]"
               >
                 Abrir Radar Completo
               </Link>
@@ -277,7 +277,7 @@ export default function DashboardPage() {
           value={String(metrics.totalQuestions)}
           sub={`${metrics.totalCorrect} acertos · ${metrics.totalWrong} erros`}
           icon={BookOpenCheck}
-          iconBg="bg-blue-50 text-blue-700"
+          iconBg="bg-violet-50 text-violet-700"
         />
         <KpiCard
           label="Aproveitamento"
@@ -329,7 +329,7 @@ export default function DashboardPage() {
               <h2 className="text-base font-bold text-slate-900">Distribuição de Horas por Disciplina</h2>
               <p className="text-xs text-slate-500">Cores fixas por matéria em toda a plataforma</p>
             </div>
-            <Link href="/desempenho" className="text-xs font-semibold text-blue-700 hover:underline">
+            <Link href="/desempenho" className="text-xs font-semibold text-violet-700 hover:underline">
               Ver painel completo
             </Link>
           </div>
@@ -384,7 +384,7 @@ export default function DashboardPage() {
               <h2 className="text-base font-bold text-slate-900">Distribuição de Questões por Disciplina</h2>
               <p className="text-xs text-slate-500">Volume praticado por matéria no concurso ativo</p>
             </div>
-            <Link href="/questoes" className="text-xs font-semibold text-blue-700 hover:underline">
+            <Link href="/questoes" className="text-xs font-semibold text-violet-700 hover:underline">
               Ir ao banco
             </Link>
           </div>
@@ -450,7 +450,7 @@ export default function DashboardPage() {
                   onClick={() => setEvolutionMode(mode)}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold capitalize transition cursor-pointer ${
                     evolutionMode === mode
-                      ? "bg-white text-[#0F294A] shadow-xs"
+                      ? "bg-white text-[#3B1569] shadow-xs"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
@@ -539,10 +539,10 @@ export default function DashboardPage() {
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-blue-700" />
+                <CalendarDays className="h-4 w-4 text-violet-700" />
                 Agenda Manual de Hoje ({formatBrDate(todayYmd)})
               </h3>
-              <Link href="/calendario" className="text-xs font-semibold text-blue-700 hover:underline">
+              <Link href="/calendario" className="text-xs font-semibold text-violet-700 hover:underline">
                 Abrir
               </Link>
             </div>
@@ -578,7 +578,7 @@ export default function DashboardPage() {
                             ? "bg-emerald-100 text-emerald-800"
                             : item.status === "nao_realizada"
                             ? "bg-rose-100 text-rose-800"
-                            : "bg-blue-100 text-blue-800"
+                            : "bg-violet-100 text-violet-800"
                         }`}
                       >
                         {item.status === "concluida"
@@ -595,7 +595,7 @@ export default function DashboardPage() {
           </div>
           <Link
             href="/calendario"
-            className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#0F294A] hover:text-blue-700"
+            className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-[#3B1569] hover:text-violet-700"
           >
             Comparar planejado vs realizado <ArrowRight className="h-3.5 w-3.5" />
           </Link>
@@ -650,7 +650,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Recomendação de IA */}
-        <div className="rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-blue-50/60 p-5 border border-indigo-200/70 shadow-xs flex flex-col justify-between">
+        <div className="rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-violet-50/60 p-5 border border-indigo-200/70 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-indigo-950 flex items-center gap-2">

@@ -293,7 +293,7 @@ export default function AdminProvasPage() {
   return (
     <div className="space-y-6">
       <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
+        <span className="text-xs font-bold uppercase tracking-wider text-violet-700">
           RF16 & RNF05 · Gestão Individual de Provas, Gabaritos e Auditoria
         </span>
         <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
@@ -322,7 +322,7 @@ export default function AdminProvasPage() {
               onClick={() => setTab(t.id)}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer ${
                 tab === t.id
-                  ? "bg-[#0F294A] text-white shadow-xs"
+                  ? "bg-[#3B1569] text-white shadow-xs"
                   : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
               }`}
             >
@@ -338,13 +338,13 @@ export default function AdminProvasPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-7 rounded-2xl bg-white p-5 border border-slate-200/80 space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <FolderKanban className="h-4 w-4 text-blue-700" />
+              <FolderKanban className="h-4 w-4 text-violet-700" />
               Extrair Questões de Prova em PDF
             </h2>
 
-            <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-5 text-center cursor-pointer hover:border-blue-500 transition">
+            <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-5 text-center cursor-pointer hover:border-violet-500 transition">
               {pdfProgress !== null ? (
-                <span className="inline-flex items-center gap-2 text-xs font-bold text-blue-700">
+                <span className="inline-flex items-center gap-2 text-xs font-bold text-violet-700">
                   <Loader2 className="h-4 w-4 animate-spin" /> Extraindo PDF ({pdfProgress}%)...
                 </span>
               ) : (
@@ -442,7 +442,7 @@ export default function AdminProvasPage() {
             />
 
             {importMsg && (
-              <div className="rounded-xl bg-blue-50 border border-blue-200 p-3 text-xs text-blue-900">
+              <div className="rounded-xl bg-violet-50 border border-violet-200 p-3 text-xs text-violet-900">
                 {importMsg}
               </div>
             )}
@@ -451,7 +451,7 @@ export default function AdminProvasPage() {
               <button
                 type="button"
                 onClick={handleExtractDrafts}
-                className="rounded-xl bg-[#0F294A] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                className="rounded-xl bg-[#3B1569] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
               >
                 Extrair Questões para Fila de Revisão
               </button>
@@ -816,7 +816,7 @@ export default function AdminProvasPage() {
 
           <button
             type="submit"
-            className="rounded-xl bg-[#0F294A] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+            className="rounded-xl bg-[#3B1569] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
           >
             Salvar e Publicar Questão Validada
           </button>
@@ -833,7 +833,7 @@ export default function AdminProvasPage() {
                 <div key={q.id} className="p-4 sm:p-5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono-num text-xs font-bold text-[#0F294A]">
+                      <span className="font-mono-num text-xs font-bold text-[#3B1569]">
                         {q.code}
                       </span>
                       <ValidationStatusTag status={q.validationStatus} />
@@ -919,7 +919,7 @@ export default function AdminProvasPage() {
                           });
                           setAuditQuestionId(null);
                         }}
-                        className="rounded-lg bg-[#0F294A] px-3 py-2 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                        className="rounded-lg bg-[#3B1569] px-3 py-2 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
                       >
                         Gravar no histórico
                       </button>

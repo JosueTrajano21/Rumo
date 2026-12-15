@@ -138,9 +138,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (!hydrated) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F4F6FA]">
+      <div className="min-h-screen flex items-center justify-center bg-[#F7F4FC]">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-[#0F294A] flex items-center justify-center text-amber-400 animate-pulse">
+          <div className="h-10 w-10 rounded-xl bg-[#3B1569] flex items-center justify-center text-amber-300 animate-pulse">
             <Shield className="h-5 w-5" />
           </div>
           <p className="text-sm font-medium text-slate-600">Carregando plataforma Rumo ao QOPM...</p>
@@ -197,18 +197,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-[#0F294A] text-slate-100">
+    <div className="flex h-full flex-col bg-gradient-to-b from-[#2E1059] via-[#3B1569] to-[#290D4F] text-purple-50">
       {/* Brand */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-white/10">
         <Link href="/" className="flex items-center gap-3" onClick={() => setMobileMenuOpen(false)}>
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-500 text-[#0F294A] shadow-sm">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-[#2E1059] shadow-sm">
             <Shield className="h-5 w-5 stroke-[2.3]" />
           </div>
           <div>
             <div className="text-sm font-extrabold tracking-tight text-white leading-tight">
               Rumo ao QOPM
             </div>
-            <div className="text-[11px] text-amber-300/90 font-medium leading-tight">
+            <div className="text-[11px] text-purple-200/90 font-medium leading-tight">
               PMPE · Oficial Combatente
             </div>
           </div>
@@ -216,7 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
-          className="lg:hidden rounded-lg p-1.5 text-slate-300 hover:bg-white/10"
+          className="lg:hidden rounded-lg p-1.5 text-purple-200 hover:bg-white/10"
           aria-label="Fechar menu"
         >
           <X className="h-5 w-5" />
@@ -227,7 +227,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
         {NAV_GROUPS.map((group) => (
           <div key={group.label}>
-            <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-blue-200/60">
+            <div className="px-3 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-purple-200/60">
               {group.label}
             </div>
             <div className="space-y-0.5">
@@ -242,19 +242,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     onClick={() => setMobileMenuOpen(false)}
                     className={`flex items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium transition ${
                       active
-                        ? "bg-white dark:bg-blue-500/25 text-[#0F294A] dark:text-white shadow-sm font-semibold dark:ring-1 dark:ring-blue-400/40"
-                        : "text-blue-100/85 hover:bg-white/10 hover:text-white"
+                        ? "bg-white dark:bg-violet-500/25 text-[#3B1569] dark:text-white shadow-sm font-semibold dark:ring-1 dark:ring-violet-400/40"
+                        : "text-purple-100/85 hover:bg-white/10 hover:text-white"
                     }`}
                   >
                     <span className="flex items-center gap-2.5 truncate">
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-amber-600" : "text-blue-200/80"}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? "text-violet-700 dark:text-amber-300" : "text-purple-200/80"}`} />
                       <span className="truncate">{item.label}</span>
                     </span>
                     {badge > 0 && (
                       <span
                         className={`ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                           active
-                            ? "bg-amber-100 text-amber-800"
+                            ? "bg-violet-100 text-violet-800 dark:bg-amber-400/20 dark:text-amber-200"
                             : "bg-amber-400/20 text-amber-200"
                         }`}
                       >
@@ -274,18 +274,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="rounded-xl bg-white/8 p-3 border border-white/10">
           <div className="flex items-center justify-between text-xs mb-1.5">
             <span className="font-semibold text-amber-300 truncate">{metrics.personalRank.rankTitle}</span>
-            <span className="font-mono-num text-[11px] text-blue-100">{metrics.personalRank.xp} XP</span>
+            <span className="font-mono-num text-[11px] text-purple-100">{metrics.personalRank.xp} XP</span>
           </div>
           <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-300 transition-all"
+              className="h-full rounded-full bg-gradient-to-r from-amber-300 to-fuchsia-300 transition-all"
               style={{ width: `${metrics.personalRank.progressPercent}%` }}
             />
           </div>
           <button
             type="button"
             onClick={logout}
-            className="mt-3 w-full flex items-center justify-center gap-1.5 rounded-lg bg-white/10 py-1.5 text-xs font-medium text-blue-100 hover:bg-white/15 transition cursor-pointer"
+            className="mt-3 w-full flex items-center justify-center gap-1.5 rounded-lg bg-white/10 py-1.5 text-xs font-medium text-purple-100 hover:bg-white/15 transition cursor-pointer"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sair da conta
@@ -296,7 +296,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F4F6FA]">
+    <div className="min-h-screen flex bg-[#F7F4FC]">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col z-30 shadow-xl">
         {sidebarContent}
@@ -373,7 +373,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                               setContestDropdownOpen(false);
                             }}
                             className={`w-full text-left rounded-xl px-3 py-2 transition flex items-start gap-2.5 cursor-pointer ${
-                              selected ? "bg-blue-50 ring-1 ring-blue-200" : "hover:bg-slate-50"
+                              selected ? "bg-violet-50 ring-1 ring-violet-200" : "hover:bg-slate-50"
                             }`}
                           >
                             <span
@@ -443,7 +443,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     title={`Modo ${opt.label}`}
                     className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
                       active
-                        ? "bg-white dark:bg-[#0F294A] text-slate-900 dark:text-amber-300 shadow-2xs"
+                        ? "bg-white dark:bg-[#3B1569] text-slate-900 dark:text-amber-300 shadow-2xs"
                         : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                     }`}
                   >
@@ -484,7 +484,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 cloudSyncStatus === "synced"
                   ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
                   : cloudSyncStatus === "syncing"
-                  ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800"
+                  ? "bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-800"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
               }`}
             >
@@ -532,7 +532,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href="/perfil"
               className="flex items-center gap-2 rounded-full pl-1 pr-2.5 py-1 hover:bg-slate-100 transition border border-slate-200/80"
             >
-              <div className="h-7 w-7 rounded-full bg-[#0F294A] text-amber-300 flex items-center justify-center text-xs font-bold">
+              <div className="h-7 w-7 rounded-full bg-[#3B1569] text-amber-300 flex items-center justify-center text-xs font-bold">
                 {db.user.avatarInitials}
               </div>
               <span className="hidden md:inline text-xs font-semibold text-slate-800">
@@ -564,10 +564,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               key={item.href}
               href={item.href}
               className={`flex flex-col items-center justify-center rounded-xl py-1.5 text-[11px] font-semibold transition ${
-                active ? "text-[#0F294A] bg-blue-50" : "text-slate-500"
+                active ? "text-[#3B1569] bg-violet-50" : "text-slate-500"
               }`}
             >
-              <Icon className={`h-4 w-4 mb-0.5 ${active ? "text-blue-700" : "text-slate-400"}`} />
+              <Icon className={`h-4 w-4 mb-0.5 ${active ? "text-violet-700" : "text-slate-400"}`} />
               <span>{item.label}</span>
             </Link>
           );
@@ -602,7 +602,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Ex.: CBMPE — Oficial Bombeiro Militar"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-violet-600 focus:outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -615,7 +615,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     value={newShort}
                     onChange={(e) => setNewShort(e.target.value)}
                     placeholder="Ex.: CBMPE Oficial"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-violet-600 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -638,7 +638,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   value={newInst}
                   onChange={(e) => setNewInst(e.target.value)}
                   placeholder="Ex.: Corpo de Bombeiros Militar de Pernambuco"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-violet-600 focus:outline-none"
                 />
               </div>
               <div>
@@ -649,7 +649,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   value={newSubj}
                   onChange={(e) => setNewSubj(e.target.value)}
                   placeholder="Ex.: Direito Constitucional"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-violet-600 focus:outline-none"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -662,7 +662,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#173B66] cursor-pointer"
+                  className="rounded-xl bg-[#3B1569] px-4 py-2 text-xs font-semibold text-white hover:bg-[#4E1F88] cursor-pointer"
                 >
                   Criar módulo
                 </button>

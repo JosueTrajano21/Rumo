@@ -63,7 +63,7 @@ export default function MetasPage() {
   return (
     <div className="space-y-6">
       <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
+        <span className="text-xs font-bold uppercase tracking-wider text-violet-700">
           RF09 · Planejamento Estruturado com Aprovação Manual
         </span>
         <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5">
@@ -127,7 +127,7 @@ export default function MetasPage() {
               <div key={p.id} className="rounded-2xl bg-white p-5 border border-slate-200/80 space-y-3.5">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                    <Target className="h-4 w-4 text-blue-700" />
+                    <Target className="h-4 w-4 text-violet-700" />
                     {p.label}
                   </h2>
                   <span className="text-xs font-semibold text-slate-500">{list.length} meta(s)</span>
@@ -198,7 +198,7 @@ export default function MetasPage() {
                                 {unit}
                               </strong>
                             </span>
-                            <span className="font-bold text-[#0F294A] tabular-nums">
+                            <span className="font-bold text-[#3B1569] tabular-nums">
                               {g.progressPercent}%
                             </span>
                           </div>
@@ -227,7 +227,7 @@ export default function MetasPage() {
           className="lg:col-span-4 rounded-2xl bg-white p-5 border border-slate-200/80 shadow-xs space-y-4 h-fit"
         >
           <div className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <Plus className="h-4 w-4 text-blue-700" />
+            <Plus className="h-4 w-4 text-violet-700" />
             Criar nova meta
           </div>
 
@@ -302,7 +302,7 @@ export default function MetasPage() {
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-[#0F294A] py-2.5 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+            className="w-full rounded-xl bg-[#3B1569] py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] cursor-pointer"
           >
             Salvar Meta no Planejamento
           </button>

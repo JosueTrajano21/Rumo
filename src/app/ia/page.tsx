@@ -229,7 +229,7 @@ export default function IaPage() {
             onClick={() => updateAiSettings({ mode: "local_grounded" })}
             className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
               db.aiSettings.mode === "local_grounded"
-                ? "bg-[#0F294A] text-white"
+                ? "bg-[#3B1569] text-white"
                 : "text-slate-600 dark:text-slate-300"
             }`}
           >
@@ -304,21 +304,21 @@ export default function IaPage() {
               onClick={() => setRole(r)}
               className={`rounded-2xl p-4 text-left border transition cursor-pointer ${
                 active
-                  ? "bg-[#0F294A] text-white border-[#0F294A] shadow-md"
-                  : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-800 hover:border-blue-300"
+                  ? "bg-[#3B1569] text-white border-[#3B1569] shadow-md"
+                  : "bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-800 hover:border-violet-300"
               }`}
             >
               <div className="flex items-center gap-2.5 mb-1.5">
                 <div
                   className={`h-8 w-8 rounded-xl flex items-center justify-center ${
-                    active ? "bg-amber-400 text-[#0F294A]" : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
+                    active ? "bg-amber-400 text-[#3B1569]" : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                 </div>
                 <span className="text-sm font-bold">{cfg.title}</span>
               </div>
-              <p className={`text-xs leading-relaxed ${active ? "text-blue-100" : "text-slate-500 dark:text-slate-400"}`}>
+              <p className={`text-xs leading-relaxed ${active ? "text-purple-100" : "text-slate-500 dark:text-slate-400"}`}>
                 {cfg.subtitle}
               </p>
             </button>
@@ -384,7 +384,7 @@ export default function IaPage() {
                         key={p}
                         type="button"
                         onClick={() => void sendPrompt(p)}
-                        className="w-full text-left rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 hover:bg-blue-50/70 dark:hover:bg-slate-800 hover:border-blue-300 px-4 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200 transition cursor-pointer"
+                        className="w-full text-left rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 hover:bg-violet-50/70 dark:hover:bg-slate-800 hover:border-violet-300 px-4 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200 transition cursor-pointer"
                       >
                         ✦ {p}
                       </button>
@@ -401,7 +401,7 @@ export default function IaPage() {
                   <div
                     className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed space-y-2 ${
                       msg.role === "user"
-                        ? "bg-[#0F294A] text-white"
+                        ? "bg-[#3B1569] text-white"
                         : "bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100"
                     }`}
                   >
@@ -443,12 +443,12 @@ export default function IaPage() {
               onChange={(e) => setInput(e.target.value)}
               disabled={sending}
               placeholder={`Pergunte ao ${activeCfg.title}...`}
-              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-xs sm:text-sm focus:border-blue-600 focus:outline-none"
+              className="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-xs sm:text-sm focus:border-violet-600 focus:outline-none"
             />
             <button
               type="submit"
               disabled={!input.trim() || sending}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#173B66] disabled:opacity-40 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#3B1569] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#4E1F88] disabled:opacity-40 cursor-pointer"
             >
               {sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               {sending ? "Consultando..." : "Enviar"}
@@ -520,7 +520,7 @@ function FormattedAiMessage({ content }: { content: string }) {
         if (!trimmed) return <div key={idx} className="h-1" />;
         if (trimmed.startsWith("### ")) {
           return (
-            <h4 key={idx} className="text-sm font-extrabold text-[#0F294A] dark:text-blue-300 pt-1">
+            <h4 key={idx} className="text-sm font-extrabold text-[#3B1569] dark:text-violet-300 pt-1">
               {renderInlineMarkdown(trimmed.slice(4))}
             </h4>
           );
@@ -529,7 +529,7 @@ function FormattedAiMessage({ content }: { content: string }) {
           return (
             <blockquote
               key={idx}
-              className="border-l-2 border-blue-500 bg-blue-50/50 dark:bg-blue-950/40 pl-3 py-1 text-slate-700 dark:text-slate-200 italic rounded-r-lg"
+              className="border-l-2 border-violet-500 bg-violet-50/50 dark:bg-violet-950/40 pl-3 py-1 text-slate-700 dark:text-slate-200 italic rounded-r-lg"
             >
               {renderInlineMarkdown(trimmed.slice(2))}
             </blockquote>
@@ -538,7 +538,7 @@ function FormattedAiMessage({ content }: { content: string }) {
         if (trimmed.startsWith("• ") || trimmed.startsWith("- ")) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-blue-700 dark:text-blue-400 font-bold leading-relaxed">•</span>
+              <span className="text-violet-700 dark:text-violet-400 font-bold leading-relaxed">•</span>
               <span className="flex-1">{renderInlineMarkdown(trimmed.slice(2))}</span>
             </div>
           );
@@ -570,7 +570,7 @@ function renderInlineMarkdown(text: string): React.ReactNode[] {
       return (
         <code
           key={i}
-          className="font-mono-num rounded bg-slate-200/80 dark:bg-slate-700 px-1.5 py-0.5 text-[11px] text-[#0F294A] dark:text-blue-200"
+          className="font-mono-num rounded bg-slate-200/80 dark:bg-slate-700 px-1.5 py-0.5 text-[11px] text-[#3B1569] dark:text-violet-200"
         >
           {part.slice(1, -1)}
         </code>
