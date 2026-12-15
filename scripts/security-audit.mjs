@@ -582,11 +582,9 @@ try {
     fail(`Falha na separação de questões RLM/Estatística: rlm=${rlmOnly.length}, est=${estOnly.length}, overlap=${overlapRlmEst.length}`);
   }
 
-  // Zero caracteres corrompidos de PDF no banco inteiro
+  // Zero caracteres corrompidos de PDF no banco inteiro (todos os campos)
   const garbledQs = baseDb.questions.filter((q) =>
-    /[\u1800-\u18AF\u3400-\u4DBF\u4E00-\u9FFF\uFFFD\uF0B7]/.test(
-      `${q.statement} ${q.alternatives.map((a) => a.content).join(" ")}`
-    )
+    /[\u1800-\u18AF\u3400-\u4DBF\u4E00-\u9FFF\uFFFD\uF0B7]/.test(JSON.stringify(q))
   );
   if (garbledQs.length === 0) {
     pass("Integridade textual: 0 caracteres corrompidos de fonte PDF em todas as questões oficiais");
