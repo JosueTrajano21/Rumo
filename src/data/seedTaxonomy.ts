@@ -14,15 +14,16 @@ export const SEED_CANONICAL_SUBJECTS: CanonicalSubject[] = [
   { id: "csub-legext", slug: "legislacao-extravagante-pmpe", name: "Legislação Extravagante e PMPE", shortName: "Leg. Extrav./PMPE", color: "#0369A1", orderIndex: 6 },
   { id: "csub-legpmpe", slug: "legislacao-institucional-pmpe", name: "Legislação Institucional PMPE", shortName: "Leg. Inst. PMPE", color: "#0E7490", orderIndex: 7 },
   { id: "csub-port", slug: "lingua-portuguesa", name: "Língua Portuguesa", shortName: "Português", color: "#059669", orderIndex: 8 },
-  { id: "csub-rlm", slug: "raciocinio-logico-estatistica", name: "Raciocínio Lógico e Estatística", shortName: "RLM / Estat.", color: "#DB2777", orderIndex: 9 },
-  { id: "csub-dh", slug: "direitos-humanos", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", orderIndex: 10 },
-  { id: "csub-informatica", slug: "nocoes-informatica", name: "Noções de Informática", shortName: "Informática", color: "#6366F1", orderIndex: 11 },
-  { id: "csub-redacao", slug: "redacao-discursiva", name: "Redação / Discursiva", shortName: "Redação", color: "#D97706", orderIndex: 12 },
-  { id: "csub-histpe", slug: "historia-pernambuco", name: "História de Pernambuco e Atualidades", shortName: "Hist. PE", color: "#EA580C", orderIndex: 13 },
-  { id: "csub-lep", slug: "lei-execucao-penal", name: "Lei de Execução Penal (LEP)", shortName: "LEP", color: "#0284C7", orderIndex: 14 },
-  { id: "csub-etica", slug: "etica-estatuto-oab", name: "Ética e Estatuto da OAB", shortName: "Ética OAB", color: "#475569", orderIndex: 15 },
-  { id: "csub-civil", slug: "direito-civil-processo-civil", name: "Direito Civil e Processo Civil", shortName: "Dir. Civil", color: "#6D28D9", orderIndex: 16 },
-  { id: "csub-questoes-simulado", slug: "questoes-simulado", name: "Questões / Simulado", shortName: "Questões/Sim.", color: "#0891B2", orderIndex: 17 },
+  { id: "csub-rlm", slug: "raciocinio-logico", name: "Raciocínio Lógico", shortName: "RLM", color: "#DB2777", orderIndex: 9 },
+  { id: "csub-estatistica", slug: "estatistica", name: "Estatística", shortName: "Estatística", color: "#A21CAF", orderIndex: 10 },
+  { id: "csub-dh", slug: "direitos-humanos", name: "Direitos Humanos", shortName: "Dir. Humanos", color: "#4338CA", orderIndex: 11 },
+  { id: "csub-informatica", slug: "nocoes-informatica", name: "Noções de Informática", shortName: "Informática", color: "#6366F1", orderIndex: 12 },
+  { id: "csub-redacao", slug: "redacao-discursiva", name: "Redação / Discursiva", shortName: "Redação", color: "#D97706", orderIndex: 13 },
+  { id: "csub-histpe", slug: "historia-pernambuco", name: "História de Pernambuco e Atualidades", shortName: "Hist. PE", color: "#EA580C", orderIndex: 14 },
+  { id: "csub-lep", slug: "lei-execucao-penal", name: "Lei de Execução Penal (LEP)", shortName: "LEP", color: "#0284C7", orderIndex: 15 },
+  { id: "csub-etica", slug: "etica-estatuto-oab", name: "Ética e Estatuto da OAB", shortName: "Ética OAB", color: "#475569", orderIndex: 16 },
+  { id: "csub-civil", slug: "direito-civil-processo-civil", name: "Direito Civil e Processo Civil", shortName: "Dir. Civil", color: "#6D28D9", orderIndex: 17 },
+  { id: "csub-questoes-simulado", slug: "questoes-simulado", name: "Questões / Simulado", shortName: "Questões/Sim.", color: "#0891B2", orderIndex: 18 },
 ];
 
 export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
@@ -290,7 +291,7 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
     orderIndex: 4,
   },
 
-  // ==================== RACIOCÍNIO LÓGICO E ESTATÍSTICA ====================
+  // ==================== RACIOCÍNIO LÓGICO (RLM) ====================
   {
     id: "ctop-rlm-prop",
     canonicalSubjectId: "csub-rlm",
@@ -302,9 +303,27 @@ export const SEED_CANONICAL_TOPICS: CanonicalTopic[] = [
   {
     id: "ctop-rlm-comb-estat",
     canonicalSubjectId: "csub-rlm",
-    slug: "analise-combinatoria-probabilidade-estatistica",
-    name: "Análise Combinatória, Probabilidade e Estatística Descritiva",
-    aliases: ["Arranjo, permutação e combinação", "Probabilidade condicional", "Média, mediana, moda e desvio padrão"],
+    slug: "analise-combinatoria-conjuntos-matematica-logica",
+    name: "Análise Combinatória, Probabilidade, Conjuntos e Raciocínio Matemático",
+    aliases: ["Arranjo, permutação e combinação", "Teoria dos conjuntos e diagramas de Venn", "Porcentagem, razão, proporção e sequências"],
+    orderIndex: 2,
+  },
+
+  // ==================== ESTATÍSTICA (MATÉRIA DISTINTA) ====================
+  {
+    id: "ctop-estat-desc",
+    canonicalSubjectId: "csub-estatistica",
+    slug: "estatistica-descritiva-medidas-dispersao",
+    name: "Estatística Descritiva (Medidas de Posição e Dispersão)",
+    aliases: ["Média, mediana, moda e quartis", "Variância, desvio-padrão e coeficiente de variação", "Distribuição de frequências e classes"],
+    orderIndex: 1,
+  },
+  {
+    id: "ctop-estat-inferencia",
+    canonicalSubjectId: "csub-estatistica",
+    slug: "probabilidade-amostragem-inferencia-estatistica",
+    name: "Probabilidade, Amostragem e Inferência Estatística",
+    aliases: ["Distribuições (Binomial, Poisson e Normal)", "Amostragem aleatória e estratificada", "Testes de hipóteses, estimação e regressão"],
     orderIndex: 2,
   },
 
@@ -986,7 +1005,7 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
     orderIndex: 2,
   },
 
-  // ==================== RLM E ESTATÍSTICA ====================
+  // ==================== RACIOCÍNIO LÓGICO (RLM) ====================
   {
     id: "csubtop-rlm-tabela",
     canonicalTopicId: "ctop-rlm-prop",
@@ -1022,9 +1041,43 @@ export const SEED_CANONICAL_SUBTOPICS: CanonicalSubtopic[] = [
   {
     id: "csubtop-rlm-prob-estat",
     canonicalTopicId: "ctop-rlm-comb-estat",
-    slug: "probabilidade-estatistica-descritiva",
-    name: "Probabilidade e Estatística Descritiva (média, mediana, moda e desvio)",
-    aliases: ["Probabilidade condicional e interpretação de tabelas"],
+    slug: "conjuntos-probabilidade-matematica-logica",
+    name: "Teoria dos conjuntos, probabilidade básica, porcentagem e sequências",
+    aliases: ["Diagramas de Venn, razão, proporção e problemas matemáticos"],
+    orderIndex: 2,
+  },
+
+  // ==================== ESTATÍSTICA ====================
+  {
+    id: "csubtop-estat-posicao",
+    canonicalTopicId: "ctop-estat-desc",
+    slug: "medidas-posicao-tendencia-central",
+    name: "Medidas de posição (média, mediana, moda, quartis e classes)",
+    aliases: ["Tendência central e separatrizes"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-estat-dispersao",
+    canonicalTopicId: "ctop-estat-desc",
+    slug: "medidas-dispersao-variancia-desvio",
+    name: "Medidas de dispersão (amplitude, variância, desvio-padrão e CV)",
+    aliases: ["Coeficiente de variação e variabilidade"],
+    orderIndex: 2,
+  },
+  {
+    id: "csubtop-estat-distribuicoes",
+    canonicalTopicId: "ctop-estat-inferencia",
+    slug: "variaveis-aleatorias-distribuicoes",
+    name: "Variáveis aleatórias e distribuições (Binomial, Poisson e Normal)",
+    aliases: ["Esperança matemática, variância e função de probabilidade"],
+    orderIndex: 1,
+  },
+  {
+    id: "csubtop-estat-amostragem",
+    canonicalTopicId: "ctop-estat-inferencia",
+    slug: "amostragem-estimacao-testes-hipoteses",
+    name: "Amostragem, estimação, testes de hipóteses e regressão/correlação",
+    aliases: ["Amostragem estratificada, intervalo de confiança e erro padrão"],
     orderIndex: 2,
   },
 
@@ -1615,7 +1668,7 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
       updatedAt: NOW,
     },
   ]),
-  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe"] as const).flatMap((cid) => [
+  ...(["contest-pmpe-qopm", "contest-pmpe-sd", "contest-pcpe", "contest-pppe"] as const).flatMap((cid) => [
     {
       id: `eq-rlm-${cid}`,
       contestId: cid,
@@ -1629,9 +1682,31 @@ export const SEED_EQUIVALENCES: EditalEquivalence[] = [
     {
       id: `eq-rlm-estat-${cid}`,
       contestId: cid,
-      editalTopicLabel: "Análise Combinatória, Probabilidade e Estatística Descritiva",
+      editalTopicLabel: "Análise Combinatória, Probabilidade, Conjuntos e Raciocínio Matemático",
       canonicalSubjectId: "csub-rlm",
       canonicalTopicId: "ctop-rlm-comb-estat",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+  ]),
+  ...(["contest-pmpe-qopm", "contest-pcpe"] as const).flatMap((cid) => [
+    {
+      id: `eq-estat-desc-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Estatística Descritiva (Média, Mediana, Moda, Variância e Desvio-Padrão)",
+      canonicalSubjectId: "csub-estatistica",
+      canonicalTopicId: "ctop-estat-desc",
+      provenance: "official" as const,
+      validatedByUser: true,
+      updatedAt: NOW,
+    },
+    {
+      id: `eq-estat-inf-${cid}`,
+      contestId: cid,
+      editalTopicLabel: "Probabilidade, Amostragem e Inferência Estatística",
+      canonicalSubjectId: "csub-estatistica",
+      canonicalTopicId: "ctop-estat-inferencia",
       provenance: "official" as const,
       validatedByUser: true,
       updatedAt: NOW,

@@ -295,6 +295,58 @@ export async function parseAndRestoreBackup(
 
   if (mode === "replace") {
     const hydratedQuestions = enrichQuestionsWithTaxonomy(incomingData.questions ?? []);
+    const qMap = new Map(hydratedQuestions.map((q) => [q.id, q]));
+    // Mescla equivalências novas do sistema (ex.: Estatística separada) preservando validações da usuária
+    const mergedReplaceEqs = mergeById(
+      (incomingData.editalEquivalences ?? []).map((eq) =>
+        eq.id.startsWith("eq-rlm-estat-") && /estat[íi]stica/i.test(eq.editalTopicLabel)
+          ? {
+              ...eq,
+              editalTopicLabel:
+                currentDb.editalEquivalences.find((c) => c.id === eq.id)?.editalTopicLabel ??
+                eq.editalTopicLabel,
+            }
+          : eq
+      ),
+      currentDb.editalEquivalences
+    ).merged;
+
+    const currentEt2410 = currentDb.editalDocuments
+      .find((ed) => ed.id === "edital-qopm-2023")
+      ?.topics.find((t) => t.id === "et-24-10");
+    const mergedReplaceEditals = (incomingData.editalDocuments ?? currentDb.editalDocuments).map(
+      (ed) =>
+        ed.id === "edital-qopm-2023" && currentEt2410
+          ? {
+              ...ed,
+              topics: ed.topics.map((t) => (t.id === "et-24-10" ? currentEt2410 : t)),
+            }
+          : ed
+    );
+
+    const syncedAnswers = incomingData.userAnswers.map((a) => {
+      const q = qMap.get(a.questionId);
+      return q
+        ? {
+            ...a,
+            canonicalSubjectId: q.canonicalSubjectId ?? a.canonicalSubjectId,
+            canonicalTopicId: q.canonicalTopicId ?? a.canonicalTopicId,
+            canonicalSubtopicId: q.canonicalSubtopicId ?? a.canonicalSubtopicId,
+          }
+        : a;
+    });
+
+    const syncedErrors = (incomingData.errorRecords ?? []).map((e) => {
+      const q = qMap.get(e.questionId);
+      return q
+        ? {
+            ...e,
+            canonicalTopicId: q.canonicalTopicId ?? e.canonicalTopicId,
+            canonicalSubtopicId: q.canonicalSubtopicId ?? e.canonicalSubtopicId,
+          }
+        : e;
+    });
+
     const nextDb: AppDatabase = {
       ...currentDb,
       themeMode: incomingData.themeMode ?? currentDb.themeMode,
@@ -316,19 +368,19 @@ export async function parseAndRestoreBackup(
       canonicalSubjects: currentDb.canonicalSubjects,
       canonicalTopics: currentDb.canonicalTopics,
       canonicalSubtopics: currentDb.canonicalSubtopics,
-      editalEquivalences: incomingData.editalEquivalences ?? currentDb.editalEquivalences,
+      editalEquivalences: mergedReplaceEqs,
       subjects: currentDb.subjects,
       topics: currentDb.topics,
       exams: currentDb.exams,
       questions: hydratedQuestions,
-      userAnswers: incomingData.userAnswers,
-      errorRecords: incomingData.errorRecords ?? [],
+      userAnswers: syncedAnswers,
+      errorRecords: syncedErrors,
       studySessions: incomingData.studySessions,
       studyCalendar: incomingData.studyCalendar ?? [],
       studyGoals: incomingData.studyGoals ?? [],
       flashcards: incomingData.flashcards ?? [],
       reviewRecords: incomingData.reviewRecords ?? [],
-      editalDocuments: incomingData.editalDocuments ?? currentDb.editalDocuments,
+      editalDocuments: mergedReplaceEditals,
       questionClassifications: (incomingData.questionClassifications ?? []).filter(
         (c) => c.manuallyVerified && !/^cls-\d+$/.test(c.id)
       ),

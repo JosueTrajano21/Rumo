@@ -154,7 +154,18 @@ export function computeContestMetrics(
       subSessions.reduce((acc, s) => acc + s.questionsCorrect, 0) +
       subAnswers.filter((a) => a.isCorrect).length;
     const qWrong = Math.max(0, qSolved - qCorrect);
-    const pendingErrors = errorsAll.filter((e) => e.subjectId === sub.id && !e.isReviewed).length;
+    const pendingErrors = errorsAll.filter((e) => {
+      if (e.isReviewed) return false;
+      const errQ = db.questions.find((q) => q.id === e.questionId);
+      const errSubj = db.subjects.find((s) => s.id === e.subjectId);
+      const resolvedId = resolveContestSubjectId(
+        db,
+        contestId,
+        errQ?.canonicalSubjectId ?? errSubj?.canonicalSubjectId,
+        e.subjectId
+      );
+      return resolvedId === sub.id;
+    }).length;
 
     return {
       subjectId: sub.id,
@@ -327,14 +338,27 @@ export function computeGoalProgress(goal: StudyGoal, db: AppDatabase) {
         resolveContestSubjectId(db, goal.contestId, a.canonicalSubjectId, a.subjectId) ===
           goal.subjectId)
   );
-  const reviews = db.reviewRecords.filter(
-    (r) =>
-      r.contestId === goal.contestId &&
-      r.status === "concluida" &&
-      r.completedAt &&
-      isWithinLastDays(r.completedAt, days) &&
-      (!goal.subjectId || r.subjectId === goal.subjectId)
-  );
+  const reviews = db.reviewRecords.filter((r) => {
+    if (
+      r.contestId !== goal.contestId ||
+      r.status !== "concluida" ||
+      !r.completedAt ||
+      !isWithinLastDays(r.completedAt, days)
+    ) {
+      return false;
+    }
+    if (!goal.subjectId) return true;
+    const revQ = r.questionId ? db.questions.find((q) => q.id === r.questionId) : undefined;
+    const revSubj = db.subjects.find((s) => s.id === r.subjectId);
+    return (
+      resolveContestSubjectId(
+        db,
+        goal.contestId,
+        revQ?.canonicalSubjectId ?? revSubj?.canonicalSubjectId,
+        r.subjectId
+      ) === goal.subjectId
+    );
+  });
   const calReviews = db.studyCalendar.filter(
     (c) =>
       c.contestId === goal.contestId &&

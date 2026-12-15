@@ -49,13 +49,15 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${inter.variable} ${jakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
-      </head>
       <body
         suppressHydrationWarning
         className="min-h-screen bg-[#F4F6FA] dark:bg-[#0B1220] text-slate-900 dark:text-slate-100 antialiased transition-colors duration-200"
       >
+        <script
+          id="rumo-theme-init"
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
+        />
         <AppProvider>
           <AppShell>{children}</AppShell>
         </AppProvider>

@@ -87,8 +87,8 @@ export default function ConteudosEquivalenciasPage() {
     subtopicName?: string;
   } | null>(null);
   const [qsMinutes, setQsMinutes] = useState("60");
-  const [qsQuestions, setQsQuestions] = useState("15");
-  const [qsCorrect, setQsCorrect] = useState("12");
+  const [qsQuestions, setQsQuestions] = useState("0");
+  const [qsCorrect, setQsCorrect] = useState("0");
   const [qsNotes, setQsNotes] = useState("");
   const [toast, setToast] = useState("");
 
@@ -192,6 +192,9 @@ export default function ConteudosEquivalenciasPage() {
       .filter(Boolean)
       .join(", ");
 
+    const qSolved = Math.max(0, Number(qsQuestions) || 0);
+    const qCorrect = Math.min(Math.max(0, Number(qsCorrect) || 0), qSolved);
+
     const res = addManualSession({
       subjectId: contestSub.id,
       canonicalSubjectId: quickStudy.canonicalSubjectId,
@@ -200,8 +203,8 @@ export default function ConteudosEquivalenciasPage() {
       topicName: quickStudy.title,
       subtopicName: quickStudy.subtopicName,
       durationMinutes: Math.max(1, Number(qsMinutes) || 60),
-      questionsSolved: Math.max(0, Number(qsQuestions) || 0),
-      questionsCorrect: Math.max(0, Number(qsCorrect) || 0),
+      questionsSolved: qSolved,
+      questionsCorrect: qCorrect,
       notes: qsNotes.trim(),
       sessionDate: toYmd(),
     });
@@ -560,7 +563,7 @@ export default function ConteudosEquivalenciasPage() {
                                           : "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-200"
                                       }`}
                                     >
-                                      AOCP Militar: {incMeta.shortLabel}
+                                      Radar {activeContest.shortName}: {incMeta.shortLabel}
                                       {incMeta.lastExamCount > 0
                                         ? ` · Últ. prova: ${incMeta.lastExamCount}q`
                                         : ""}
@@ -644,10 +647,10 @@ export default function ConteudosEquivalenciasPage() {
                                   <Plus className="h-3.5 w-3.5" /> Estudar assunto
                                 </button>
                                 <Link
-                                  href={`/questoes?mode=aocp_military&topic=${tNode.topic.id}`}
+                                  href={`/questoes?areas=${activeContest.area}&topic=${encodeURIComponent(tNode.topic.name)}`}
                                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-blue-50 dark:hover:bg-slate-700"
                                 >
-                                  <BookOpenCheck className="h-3.5 w-3.5" /> Questões AOCP Militar
+                                  <BookOpenCheck className="h-3.5 w-3.5" /> Praticar Questões
                                 </Link>
                               </div>
                             </div>

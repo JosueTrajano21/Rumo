@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   BarChart2,
@@ -81,6 +81,7 @@ export default function IaPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [statusNotice, setStatusNotice] = useState("");
+  const handledQueryRef = useRef<string | null>(null);
 
   const messages = db.aiChatHistory ?? [];
 
@@ -97,43 +98,42 @@ export default function IaPage() {
     [db.studyRecommendations, db.activeContestId]
   );
 
-  // Lê ?q=<questionId> caso a usuária venha do Banco de Questões
+  // Lê ?q=<questionId> caso a usuária venha do Banco de Questões ou Caderno de Erros
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const qId = params.get("q");
-    if (qId) {
-      const found = db.questions.find((q) => q.id === qId);
-      if (found) {
-        setRole("professor");
-        setSelectedQuestionId(found.id);
-        const reply = generateGroundedAiReply(
-          "professor",
-          `Explique a questão ${found.code}`,
-          db,
-          found
-        );
-        appendAiMessages([
-          {
-            id: `u-${Date.now()}`,
-            role: "user",
-            agentRole: "professor",
-            content: `Professor, explique em detalhes a questão ${found.code} (${found.topicName}).`,
-            timestamp: new Date().toISOString(),
-          },
-          {
-            id: `a-${Date.now() + 1}`,
-            role: "assistant",
-            agentRole: "professor",
-            content: reply.content,
-            sources: reply.sources,
-            timestamp: new Date().toISOString(),
-          },
-        ]);
-      }
-    }
+    if (!qId || handledQueryRef.current === qId) return;
+    const found = db.questions.find((q) => q.id === qId);
+    if (!found) return;
+    handledQueryRef.current = qId;
+    setRole("professor");
+    setSelectedQuestionId(found.id);
+    const reply = generateGroundedAiReply(
+      "professor",
+      `Explique a questão ${found.code}`,
+      db,
+      found
+    );
+    appendAiMessages([
+      {
+        id: `u-${Date.now()}`,
+        role: "user",
+        agentRole: "professor",
+        content: `Professor, explique em detalhes a questão ${found.code} (${found.topicName}).`,
+        timestamp: new Date().toISOString(),
+      },
+      {
+        id: `a-${Date.now() + 1}`,
+        role: "assistant",
+        agentRole: "professor",
+        content: reply.content,
+        sources: reply.sources,
+        timestamp: new Date().toISOString(),
+      },
+    ]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [db.questions.length]);
 
   async function sendPrompt(text: string) {
     const clean = text.trim();
@@ -141,7 +141,7 @@ export default function IaPage() {
 
     setSending(true);
     setStatusNotice("");
-    const questionObj = contestQuestions.find((q) => q.id === selectedQuestionId);
+    const questionObj = db.questions.find((q) => q.id === selectedQuestionId);
     const groundedLocal = generateGroundedAiReply(role, clean, db, questionObj);
 
     const userMsg: PersistedAiMessage = {

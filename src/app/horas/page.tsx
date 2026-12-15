@@ -4,16 +4,20 @@ import React, { useMemo, useState } from "react";
 import {
   CheckCircle2,
   Clock,
+  Edit3,
   GitBranch,
   Pause,
   Play,
   PlusCircle,
   RotateCcw,
+  Save,
   ShieldAlert,
   Square,
   Trash2,
+  X,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { StudySession } from "@/types/domain";
 import { formatBrDate, formatMinutesToHours, formatSecondsClock, toYmd } from "@/lib/dateUtils";
 import {
   computeGlobalAccounting,
@@ -34,6 +38,7 @@ export default function HorasPage() {
     resetTimer,
     finalizeTimerSession,
     addManualSession,
+    updateStudySession,
     deleteStudySession,
   } = useApp();
 
@@ -61,9 +66,20 @@ export default function HorasPage() {
   const [manualDate, setManualDate] = useState(toYmd());
   const [manualHours, setManualHours] = useState("1");
   const [manualMinutes, setManualMinutes] = useState("0");
-  const [manualQuestions, setManualQuestions] = useState("20");
-  const [manualCorrect, setManualCorrect] = useState("16");
+  const [manualQuestions, setManualQuestions] = useState("0");
+  const [manualCorrect, setManualCorrect] = useState("0");
   const [manualNotes, setManualNotes] = useState("");
+  // Modal de edição de sessão já registrada (permite corrigir matéria/assunto/tempo/questões)
+  const [editingSession, setEditingSession] = useState<StudySession | null>(null);
+  const [editSubjectId, setEditSubjectId] = useState("");
+  const [editCanonicalTopicId, setEditCanonicalTopicId] = useState("");
+  const [editCanonicalSubtopicId, setEditCanonicalSubtopicId] = useState("");
+  const [editTopic, setEditTopic] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editMinutes, setEditMinutes] = useState("60");
+  const [editQuestions, setEditQuestions] = useState("0");
+  const [editCorrect, setEditCorrect] = useState("0");
+  const [editNotes, setEditNotes] = useState("");
   // Blocos extras opcionais no registro manual (quando estudou mais de uma matéria/assunto no mesmo registro)
   const [extraBlocks, setExtraBlocks] = useState<
     Array<{
@@ -135,10 +151,65 @@ export default function HorasPage() {
 
   const globalAccounting = useMemo(() => computeGlobalAccounting(db), [db]);
 
+  function openEditSession(sess: StudySession) {
+    setEditingSession(sess);
+    setEditSubjectId(sess.subjectId);
+    setEditCanonicalTopicId(sess.canonicalTopicId ?? "");
+    setEditCanonicalSubtopicId(sess.canonicalSubtopicId ?? "");
+    setEditTopic(sess.topicName);
+    setEditDate(sess.sessionDate.slice(0, 10));
+    setEditMinutes(String(sess.durationMinutes));
+    setEditQuestions(String(sess.questionsSolved));
+    setEditCorrect(String(sess.questionsCorrect));
+    setEditNotes(sess.notes || "");
+  }
+
+  function handleSaveEditSession(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingSession) return;
+    const mins = Math.max(1, Number(editMinutes) || 1);
+    const qSolved = Math.max(0, Number(editQuestions) || 0);
+    const qCorrect = Math.max(0, Number(editCorrect) || 0);
+    if (qCorrect > qSolved) {
+      setManualFeedback({
+        ok: false,
+        msg: "A quantidade de acertos não pode ser maior que o total de questões resolvidas.",
+      });
+      return;
+    }
+    const subj = db.subjects.find((s) => s.id === editSubjectId);
+    const cTop = db.canonicalTopics.find((t) => t.id === editCanonicalTopicId);
+    const cSub = db.canonicalSubtopics.find((st) => st.id === editCanonicalSubtopicId);
+    updateStudySession(editingSession.id, {
+      subjectId: editSubjectId,
+      canonicalSubjectId: subj?.canonicalSubjectId,
+      canonicalTopicId: editCanonicalTopicId || undefined,
+      canonicalSubtopicId: editCanonicalSubtopicId || undefined,
+      topicName: editTopic.trim() || cTop?.name || editingSession.topicName,
+      subtopicName: cSub?.name,
+      durationMinutes: mins,
+      questionsSolved: qSolved,
+      questionsCorrect: qCorrect,
+      notes: editNotes.trim(),
+      sessionDate: editDate || editingSession.sessionDate,
+    });
+    setEditingSession(null);
+    setManualFeedback({ ok: true, msg: "Sessão atualizada com sucesso no histórico unificado!" });
+  }
+
   function handleFinalizeTimer() {
+    const qSolved = Math.max(0, Number(timerQuestions) || 0);
+    const qCorrect = Math.max(0, Number(timerCorrect) || 0);
+    if (qCorrect > qSolved) {
+      setTimerFeedback({
+        ok: false,
+        msg: "Os acertos não podem superar a quantidade de questões resolvidas.",
+      });
+      return;
+    }
     const res = finalizeTimerSession({
-      questionsSolved: Number(timerQuestions) || 0,
-      questionsCorrect: Number(timerCorrect) || 0,
+      questionsSolved: qSolved,
+      questionsCorrect: qCorrect,
       notes: timerNotes.trim(),
     });
     setTimerFeedback({ ok: res.ok, msg: res.message });
@@ -156,6 +227,15 @@ export default function HorasPage() {
       setManualFeedback({ ok: false, msg: "Informe uma duração válida (pelo menos 1 minuto)." });
       return;
     }
+    const qSolved = Math.max(0, Number(manualQuestions) || 0);
+    const qCorrect = Math.max(0, Number(manualCorrect) || 0);
+    if (qCorrect > qSolved) {
+      setManualFeedback({
+        ok: false,
+        msg: "A quantidade de acertos não pode ser maior que o total de questões resolvidas.",
+      });
+      return;
+    }
     const selTopic = db.canonicalTopics.find((t) => t.id === manualCanonicalTopicId);
     const selSub = db.canonicalSubtopics.find((st) => st.id === manualCanonicalSubtopicId);
 
@@ -167,8 +247,8 @@ export default function HorasPage() {
       topicName: manualTopic.trim() || selTopic?.name || "Estudo livre",
       subtopicName: selSub?.name,
       durationMinutes: duration,
-      questionsSolved: Number(manualQuestions) || 0,
-      questionsCorrect: Number(manualCorrect) || 0,
+      questionsSolved: qSolved,
+      questionsCorrect: qCorrect,
       notes: manualNotes.trim(),
       sessionDate: manualDate,
     });
@@ -181,6 +261,8 @@ export default function HorasPage() {
       const bSub = db.canonicalSubtopics.find((st) => st.id === blk.canonicalSubtopicId);
       const bName = blk.topicName.trim() || bTopic?.name;
       if (!blk.subjectId || !bName || bMins <= 0) continue;
+      const bSolved = Math.max(0, Number(blk.questionsSolved) || 0);
+      const bCorrect = Math.min(Math.max(0, Number(blk.questionsCorrect) || 0), bSolved);
       const rExtra = addManualSession({
         subjectId: blk.subjectId,
         canonicalSubjectId: bCanonSub,
@@ -189,8 +271,8 @@ export default function HorasPage() {
         topicName: bName,
         subtopicName: bSub?.name,
         durationMinutes: bMins,
-        questionsSolved: Number(blk.questionsSolved) || 0,
-        questionsCorrect: Number(blk.questionsCorrect) || 0,
+        questionsSolved: bSolved,
+        questionsCorrect: bCorrect,
         notes: manualNotes.trim(),
         sessionDate: manualDate,
       });
@@ -205,7 +287,11 @@ export default function HorasPage() {
           : res.message,
     });
     if (res.ok) {
+      setManualCanonicalTopicId("");
+      setManualCanonicalSubtopicId("");
       setManualTopic("");
+      setManualQuestions("0");
+      setManualCorrect("0");
       setManualNotes("");
       setExtraBlocks([]);
     }
@@ -296,6 +382,7 @@ export default function HorasPage() {
                   setTimerSubjectId(e.target.value);
                   setTimerCanonicalTopicId("");
                   setTimerCanonicalSubtopicId("");
+                  setTimerTopic("");
                 }}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs disabled:opacity-60"
               >
@@ -504,6 +591,7 @@ export default function HorasPage() {
                   setManualSubjectId(e.target.value);
                   setManualCanonicalTopicId("");
                   setManualCanonicalSubtopicId("");
+                  setManualTopic("");
                 }}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
               >
@@ -690,6 +778,7 @@ export default function HorasPage() {
                                     subjectId: e.target.value,
                                     canonicalTopicId: "",
                                     canonicalSubtopicId: "",
+                                    topicName: "",
                                   }
                                 : x
                             )
@@ -731,7 +820,7 @@ export default function HorasPage() {
                         ))}
                       </select>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
                       <select
                         disabled={bSubs.length === 0}
                         value={blk.canonicalSubtopicId}
@@ -777,6 +866,20 @@ export default function HorasPage() {
                         }
                         className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
                       />
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Acertos"
+                        value={blk.questionsCorrect}
+                        onChange={(e) =>
+                          setExtraBlocks((prev) =>
+                            prev.map((x) =>
+                              x.id === blk.id ? { ...x, questionsCorrect: e.target.value } : x
+                            )
+                          )
+                        }
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 text-xs"
+                      />
                     </div>
                   </div>
                 );
@@ -796,8 +899,8 @@ export default function HorasPage() {
                   canonicalSubtopicId: "",
                   topicName: "",
                   minutes: "30",
-                  questionsSolved: "10",
-                  questionsCorrect: "8",
+                  questionsSolved: "0",
+                  questionsCorrect: "0",
                 },
               ])
             }
@@ -940,15 +1043,25 @@ export default function HorasPage() {
                         <span className="text-slate-400">—</span>
                       )}
                     </td>
-                    <td className="py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => deleteStudySession(sess.id)}
-                        className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                        title="Remover sessão"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                    <td className="py-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openEditSession(sess)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-blue-50 dark:hover:bg-slate-800 hover:text-blue-600 cursor-pointer"
+                          title="Editar matéria, assunto ou duração desta sessão"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteStudySession(sess.id)}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-600 cursor-pointer"
+                          title="Remover sessão"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -957,6 +1070,200 @@ export default function HorasPage() {
           </table>
         </div>
       </section>
+
+      {/* Modal Editar Sessão Registrada */}
+      {editingSession && (() => {
+        const editSubjList = db.subjects
+          .filter((s) => s.contestId === editingSession.contestId)
+          .sort((a, b) => a.orderIndex - b.orderIndex);
+        const editCanonSubId = db.subjects.find((s) => s.id === editSubjectId)?.canonicalSubjectId;
+        const editTopicOpts = db.canonicalTopics.filter(
+          (t) => t.canonicalSubjectId === editCanonSubId
+        );
+        const editSubtopicOpts = db.canonicalSubtopics.filter(
+          (st) => st.canonicalTopicId === editCanonicalTopicId
+        );
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 p-4 backdrop-blur-xs overflow-y-auto">
+            <form
+              onSubmit={handleSaveEditSession}
+              className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+                  Editar Sessão de Estudo
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setEditingSession(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Disciplina
+                  </label>
+                  <select
+                    value={editSubjectId}
+                    onChange={(e) => {
+                      setEditSubjectId(e.target.value);
+                      setEditCanonicalTopicId("");
+                      setEditCanonicalSubtopicId("");
+                    }}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                  >
+                    {(editSubjList.length > 0 ? editSubjList : activeSubjects).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Data
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Assunto (Taxonomia Central)
+                  </label>
+                  <select
+                    value={editCanonicalTopicId}
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setEditCanonicalTopicId(id);
+                      setEditCanonicalSubtopicId("");
+                      const t = db.canonicalTopics.find((x) => x.id === id);
+                      if (t) setEditTopic(t.name);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                  >
+                    <option value="">Selecionar assunto (opcional)...</option>
+                    {editTopicOpts.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Subassunto (opcional)
+                  </label>
+                  <select
+                    disabled={editSubtopicOpts.length === 0}
+                    value={editCanonicalSubtopicId}
+                    onChange={(e) => setEditCanonicalSubtopicId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs disabled:opacity-50"
+                  >
+                    <option value="">Todo o assunto</option>
+                    {editSubtopicOpts.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Descrição do assunto estudado
+                </label>
+                <input
+                  required
+                  value={editTopic}
+                  onChange={(e) => setEditTopic(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Duração (min)
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    required
+                    value={editMinutes}
+                    onChange={(e) => setEditMinutes(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Questões
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editQuestions}
+                    onChange={(e) => setEditQuestions(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Acertos
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editCorrect}
+                    onChange={(e) => setEditCorrect(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Observações
+                </label>
+                <textarea
+                  rows={2}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingSession(null)}
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F294A] px-4 py-2 text-xs font-bold text-white hover:bg-[#173B66] cursor-pointer"
+                >
+                  <Save className="h-3.5 w-3.5" /> Salvar alterações
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
     </div>
   );
 }

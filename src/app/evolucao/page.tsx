@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import { Award, CheckCircle2, Clock, Flame, Shield, Target, Trophy } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { computeContestMetrics } from "@/lib/analytics";
+import { getSessionsForContest } from "@/lib/equivalence";
 import { formatMinutesToHours } from "@/lib/dateUtils";
 
 const PATENTE_STEPS = [
@@ -29,8 +30,8 @@ export default function EvolucaoPage() {
   );
 
   const sessionsCount = useMemo(
-    () => db.studySessions.filter((s) => s.contestId === db.activeContestId).length,
-    [db.studySessions, db.activeContestId]
+    () => getSessionsForContest(db, db.activeContestId).length,
+    [db]
   );
 
   return (

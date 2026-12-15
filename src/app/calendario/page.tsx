@@ -169,7 +169,7 @@ export default function CalendarioPage() {
           topicName: item.topicName,
           minutes: String(item.plannedMinutes),
           questionsSolved: String(item.plannedQuestions),
-          questionsCorrect: String(Math.round(item.plannedQuestions * 0.8)),
+          questionsCorrect: "0",
         },
       ]);
     }
@@ -186,8 +186,8 @@ export default function CalendarioPage() {
         canonicalSubtopicId: "",
         topicName: "",
         minutes: "30",
-        questionsSolved: "10",
-        questionsCorrect: "8",
+        questionsSolved: "0",
+        questionsCorrect: "0",
       },
     ]);
   }
@@ -655,6 +655,7 @@ export default function CalendarioPage() {
                 setSubjectId(e.target.value);
                 setCanonicalTopicId("");
                 setCanonicalSubtopicId("");
+                setTopicName("");
               }}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs"
             >

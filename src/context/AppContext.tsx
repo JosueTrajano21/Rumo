@@ -36,7 +36,7 @@ import { createSeedDatabase, migrateDatabaseToV2 } from "@/data/seedDatabase";
 import { compactQuestionsForPersistence } from "@/data/seedAocpQuestions";
 import { loadOfficialQuestionCatalog } from "@/data/seedQuestions";
 import { addDaysYmd, toYmd } from "@/lib/dateUtils";
-import { generateAiEquivalenceSuggestions } from "@/lib/equivalence";
+import { generateAiEquivalenceSuggestions, resolveContestSubjectId } from "@/lib/equivalence";
 import { computeQuestionDedupKey } from "@/lib/questionFilters";
 import {
   BackupRestoreReport,
@@ -178,6 +178,22 @@ interface AppContextValue {
     notes: string;
     sessionDate: string;
   }) => { ok: boolean; message: string };
+  updateStudySession: (
+    sessionId: string,
+    patch: {
+      subjectId: string;
+      topicName: string;
+      canonicalSubjectId?: string;
+      canonicalTopicId?: string;
+      canonicalSubtopicId?: string;
+      subtopicName?: string;
+      durationMinutes: number;
+      questionsSolved: number;
+      questionsCorrect: number;
+      notes: string;
+      sessionDate: string;
+    }
+  ) => void;
   deleteStudySession: (sessionId: string) => void;
   // Calendar
   addCalendarItem: (input: {
@@ -1136,13 +1152,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       setDb((prev) => {
         const subj = prev.subjects.find((s) => s.id === question.subjectId);
+        const canonSubId = question.canonicalSubjectId ?? subj?.canonicalSubjectId;
+        const resolvedActiveSubId =
+          resolveContestSubjectId(prev, prev.activeContestId, canonSubId, question.subjectId) ??
+          question.subjectId;
         const newAnswer = {
           id: `ua-${Date.now()}`,
           userId: prev.user.id,
           questionId: question.id,
           contestId: prev.activeContestId,
-          subjectId: question.subjectId,
-          canonicalSubjectId: question.canonicalSubjectId ?? subj?.canonicalSubjectId,
+          subjectId: resolvedActiveSubId,
+          canonicalSubjectId: canonSubId,
           canonicalTopicId: question.canonicalTopicId,
           canonicalSubtopicId: question.canonicalSubtopicId,
           topicName: question.topicName,
@@ -1162,6 +1182,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             const cur = nextErrors[existingErrIdx];
             nextErrors[existingErrIdx] = {
               ...cur,
+              subjectId: resolvedActiveSubId,
               errorCount: cur.errorCount + 1,
               reattemptCount: cur.reattemptCount + 1,
               resolvedAfterRetry: false,
@@ -1174,7 +1195,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               userId: prev.user.id,
               questionId: question.id,
               contestId: prev.activeContestId,
-              subjectId: question.subjectId,
+              subjectId: resolvedActiveSubId,
               canonicalTopicId: question.canonicalTopicId,
               canonicalSubtopicId: question.canonicalSubtopicId,
               topicName: question.topicName,
@@ -1206,7 +1227,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               id: `rev-${Date.now()}`,
               userId: prev.user.id,
               contestId: prev.activeContestId,
-              subjectId: question.subjectId,
+              subjectId: resolvedActiveSubId,
               canonicalTopicId: question.canonicalTopicId,
               canonicalSubtopicId: question.canonicalSubtopicId,
               topicName: question.topicName,
@@ -1591,6 +1612,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return { ok: true, message: "Registro manual salvo e propagado para os concursos equivalentes!" };
     },
     [db.activeContestId, db.canonicalSubtopics, db.canonicalTopics, db.studySessions, db.subjects, db.user.id]
+  );
+
+  const updateStudySession = useCallback(
+    (
+      sessionId: string,
+      patch: {
+        subjectId: string;
+        topicName: string;
+        canonicalSubjectId?: string;
+        canonicalTopicId?: string;
+        canonicalSubtopicId?: string;
+        subtopicName?: string;
+        durationMinutes: number;
+        questionsSolved: number;
+        questionsCorrect: number;
+        notes: string;
+        sessionDate: string;
+      }
+    ) => {
+      setDb((prev) => {
+        const subj = prev.subjects.find((s) => s.id === patch.subjectId);
+        const cTopic = prev.canonicalTopics.find((t) => t.id === patch.canonicalTopicId);
+        const cSubtop = prev.canonicalSubtopics.find((st) => st.id === patch.canonicalSubtopicId);
+        const solved = Math.max(0, patch.questionsSolved);
+        const correct = Math.min(Math.max(0, patch.questionsCorrect), solved);
+        return {
+          ...prev,
+          studySessions: prev.studySessions.map((s) => {
+            if (s.id !== sessionId) return s;
+            const nextTopic = patch.topicName.trim() || cTopic?.name || s.topicName;
+            const nextMins = Math.max(1, patch.durationMinutes);
+            return {
+              ...s,
+              subjectId: patch.subjectId,
+              canonicalSubjectId:
+                patch.canonicalSubjectId ?? cTopic?.canonicalSubjectId ?? subj?.canonicalSubjectId,
+              canonicalTopicId: patch.canonicalTopicId || undefined,
+              canonicalSubtopicId: patch.canonicalSubtopicId || undefined,
+              topicName: nextTopic,
+              subtopicName: patch.subtopicName ?? cSubtop?.name,
+              durationMinutes: nextMins,
+              questionsSolved: solved,
+              questionsCorrect: correct,
+              notes: patch.notes,
+              sessionDate: patch.sessionDate || s.sessionDate,
+              dedupFingerprint: `${s.mode}:${s.contestId}:${patch.subjectId}:${patch.canonicalTopicId ?? ""}:${patch.canonicalSubtopicId ?? ""}:${patch.sessionDate || s.sessionDate}:${nextMins}:${nextTopic.toLowerCase()}`,
+            };
+          }),
+        };
+      });
+    },
+    []
   );
 
   const deleteStudySession = useCallback((sessionId: string) => {
@@ -2284,6 +2357,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       resetTimer,
       finalizeTimerSession,
       addManualSession,
+      updateStudySession,
       deleteStudySession,
       addCalendarItem,
       updateCalendarItemStatus,
@@ -2351,6 +2425,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       resetTimer,
       finalizeTimerSession,
       addManualSession,
+      updateStudySession,
       deleteStudySession,
       addCalendarItem,
       updateCalendarItemStatus,

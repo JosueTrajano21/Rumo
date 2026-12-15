@@ -15,6 +15,7 @@ import {
 import { useApp } from "@/context/AppContext";
 import { AlternativeLetter, ErrorRecord, Question } from "@/types/domain";
 import { formatBrDate } from "@/lib/dateUtils";
+import { resolveContestSubjectId } from "@/lib/equivalence";
 
 export default function CadernoErrosPage() {
   const {
@@ -41,7 +42,17 @@ export default function CadernoErrosPage() {
 
   const filteredErrors = useMemo(() => {
     return contestErrors.filter((err) => {
-      if (subjectFilter !== "all" && err.subjectId !== subjectFilter) return false;
+      if (subjectFilter !== "all") {
+        const errQ = db.questions.find((q) => q.id === err.questionId);
+        const errSubj = db.subjects.find((s) => s.id === err.subjectId);
+        const resolvedSubId = resolveContestSubjectId(
+          db,
+          db.activeContestId,
+          errQ?.canonicalSubjectId ?? errSubj?.canonicalSubjectId,
+          err.subjectId
+        );
+        if (resolvedSubId !== subjectFilter && err.subjectId !== subjectFilter) return false;
+      }
       if (statusFilter === "pendente" && err.isReviewed) return false;
       if (statusFilter === "revisado" && !err.isReviewed) return false;
       if (statusFilter === "recorrente" && err.errorCount < 2) return false;
@@ -55,7 +66,7 @@ export default function CadernoErrosPage() {
       }
       return true;
     });
-  }, [contestErrors, subjectFilter, statusFilter, topicSearch]);
+  }, [contestErrors, db, subjectFilter, statusFilter, topicSearch]);
 
   const stats = useMemo(() => {
     const total = contestErrors.length;
@@ -164,15 +175,26 @@ export default function CadernoErrosPage() {
         <div className="space-y-4">
           {filteredErrors.map((err) => {
             const question = db.questions.find((q) => q.id === err.questionId);
-            const subject = db.subjects.find((s) => s.id === err.subjectId);
+            const resolvedSubId = resolveContestSubjectId(
+              db,
+              db.activeContestId,
+              question?.canonicalSubjectId,
+              err.subjectId
+            );
+            const subject =
+              db.subjects.find((s) => s.id === resolvedSubId) ??
+              db.subjects.find((s) => s.id === err.subjectId);
+            const canonSub = db.canonicalSubjects.find(
+              (cs) => cs.id === (question?.canonicalSubjectId ?? subject?.canonicalSubjectId)
+            );
             if (!question) return null;
             return (
               <ErrorRecordCard
                 key={err.id}
                 record={err}
                 question={question}
-                subjectName={subject?.name ?? "Disciplina"}
-                subjectColor={subject?.color ?? "#B91C1C"}
+                subjectName={subject?.name ?? canonSub?.name ?? "Disciplina"}
+                subjectColor={subject?.color ?? canonSub?.color ?? "#B91C1C"}
                 onSaveNotes={(notes, reason) => updateErrorNotes(err.id, notes, reason)}
                 onToggleReviewed={() => toggleErrorReviewed(err.id)}
                 onRetryAnswer={(letter) =>

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { formatBrDate, toYmd } from "@/lib/dateUtils";
+import { resolveContestSubjectId } from "@/lib/equivalence";
 
 export default function RevisaoPage() {
   const { db, activeContest, completeReview } = useApp();
@@ -105,10 +106,19 @@ export default function RevisaoPage() {
       ) : (
         <div className="space-y-4">
           {activeList.map((rev) => {
-            const subj = db.subjects.find((s) => s.id === rev.subjectId);
             const question = rev.questionId
               ? db.questions.find((q) => q.id === rev.questionId)
               : undefined;
+            const resolvedSubId = resolveContestSubjectId(
+              db,
+              db.activeContestId,
+              question?.canonicalSubjectId,
+              rev.subjectId
+            );
+            const subj =
+              db.subjects.find((s) => s.id === resolvedSubId) ??
+              db.subjects.find((s) => s.id === rev.subjectId) ??
+              db.canonicalSubjects.find((cs) => cs.id === question?.canonicalSubjectId);
             const isExpanded = expandedId === rev.id;
             const showingAns = showAnswerId === rev.id;
 

@@ -193,7 +193,8 @@ function guessSubject(normText: string, subjects: Subject[]): Subject {
     { keywords: ["inquerito", "flagrante", "preventiva", "custodia", "cpp"], match: "processual" },
     { keywords: ["legitima defesa", "concussao", "peculato", "corrupcao", "codigo penal", "homicidio"], match: "penal" },
     { keywords: ["crase", "concordancia", "regencia", "texto", "pronome"], match: "portuguesa" },
-    { keywords: ["proposicao", "logica", "probabilidade", "estatistica", "negacao"], match: "logico" },
+    { keywords: ["estatistica", "mediana", "desvio padrao", "variancia", "amostragem", "poisson", "regressao", "correlacao", "quartil", "hipotese nula"], match: "estatistica" },
+    { keywords: ["proposicao", "logica", "probabilidade", "combinatoria", "negacao", "equivalencia"], match: "logico" },
     { keywords: ["direitos humanos", "pacto de san jose", "onu", "uso da forca"], match: "humanos" },
   ];
 

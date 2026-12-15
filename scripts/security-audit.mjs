@@ -151,6 +151,7 @@ try {
       },
       files: [
         path.join(ROOT, "src/lib/backup.ts"),
+        path.join(ROOT, "src/lib/analytics.ts"),
         path.join(ROOT, "src/data/seedDatabase.ts"),
         path.join(ROOT, "src/lib/equivalence.ts"),
         path.join(ROOT, "src/lib/questionFilters.ts"),
@@ -542,6 +543,121 @@ try {
     pass(`Contabilização global 1× íntegra (${acct.realTotalMinutes} min reais, refletidos nos 5 concursos sem multiplicação)`);
   } else {
     fail("Falha na contabilização global sem duplicidade");
+  }
+
+  console.log("\n=== 7. TESTES v4.3 (SEPARAÇÃO RLM / ESTATÍSTICA, MIGRAÇÃO SEM PERDA E BUGFIXES) ===");
+  const { computeContestMetrics } = require(path.join(distSrc, "lib/analytics.js"));
+
+  const csubRlm = baseDb.canonicalSubjects.find((s) => s.id === "csub-rlm");
+  const csubEst = baseDb.canonicalSubjects.find((s) => s.id === "csub-estatistica");
+  const hasQopmEst = baseDb.subjects.some((s) => s.id === "sub-qopm-estatistica");
+  const hasPcpeEst = baseDb.subjects.some((s) => s.id === "sub-pcpe-estatistica");
+  const staleMergedLabels = [
+    ...baseDb.canonicalSubjects.map((s) => `${s.name} ${s.shortName}`),
+    ...baseDb.subjects.map((s) => `${s.name} ${s.shortName}`),
+  ].filter((t) => /RLM \/ Estat|Raciocínio Lógico e Estatística/i.test(t));
+
+  if (
+    csubRlm?.name === "Raciocínio Lógico" &&
+    csubRlm?.shortName === "RLM" &&
+    csubEst?.name === "Estatística" &&
+    csubEst?.shortName === "Estatística" &&
+    csubRlm.color !== csubEst.color &&
+    hasQopmEst &&
+    hasPcpeEst &&
+    staleMergedLabels.length === 0
+  ) {
+    pass("RLM e Estatística separados como disciplinas distintas com cores próprias e zero rótulos mesclados");
+  } else {
+    fail(`Falha na separação RLM/Estatística: rlm=${csubRlm?.name}, est=${csubEst?.name}, qopmEst=${hasQopmEst}, pcpeEst=${hasPcpeEst}, stale=${staleMergedLabels.length}`);
+  }
+
+  const rlmOnly = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), subjectIds: ["csub-rlm"] }, emptyAns);
+  const estOnly = filterQuestions(baseDb, { ...createEmptyQuestionFilters(), subjectIds: ["csub-estatistica"] }, emptyAns);
+  const rlmIdSet = new Set(rlmOnly.map((q) => q.id));
+  const overlapRlmEst = estOnly.filter((q) => rlmIdSet.has(q.id));
+  if (rlmOnly.length >= 100 && estOnly.length >= 10 && overlapRlmEst.length === 0) {
+    pass(`Questões separadas no banco oficial: RLM=${rlmOnly.length} questões, Estatística=${estOnly.length} questões (0 sobreposição)`);
+  } else {
+    fail(`Falha na separação de questões RLM/Estatística: rlm=${rlmOnly.length}, est=${estOnly.length}, overlap=${overlapRlmEst.length}`);
+  }
+
+  // Zero caracteres corrompidos de PDF no banco inteiro
+  const garbledQs = baseDb.questions.filter((q) =>
+    /[\u1800-\u18AF\u3400-\u4DBF\u4E00-\u9FFF\uFFFD\uF0B7]/.test(
+      `${q.statement} ${q.alternatives.map((a) => a.content).join(" ")}`
+    )
+  );
+  if (garbledQs.length === 0) {
+    pass("Integridade textual: 0 caracteres corrompidos de fonte PDF em todas as questões oficiais");
+  } else {
+    fail(`Caracteres corrompidos encontrados em ${garbledQs.length} questão(ões): ${garbledQs.map((q) => q.id).join(", ")}`);
+  }
+
+  // Simula snapshot v4.2 da usuária (RLM/Estat mesclado + dados reais) -> migração + restore replace
+  const legacyV42 = JSON.parse(JSON.stringify(baseDb));
+  legacyV42.canonicalSubjects = legacyV42.canonicalSubjects
+    .filter((s) => s.id !== "csub-estatistica")
+    .map((s) => (s.id === "csub-rlm" ? { ...s, name: "Raciocínio Lógico e Estatística", shortName: "RLM / Estat." } : s));
+  legacyV42.subjects = legacyV42.subjects
+    .filter((s) => s.id !== "sub-qopm-estatistica" && s.id !== "sub-pcpe-estatistica")
+    .map((s) => (s.id === "sub-qopm-rlm" ? { ...s, name: "Raciocínio Lógico e Estatística", shortName: "RLM / Estat." } : s));
+  legacyV42.editalEquivalences = legacyV42.editalEquivalences.filter((e) => e.canonicalSubjectId !== "csub-estatistica");
+  legacyV42.studySessions = [
+    {
+      id: "sess-real-emy-1",
+      userId: legacyV42.user.id,
+      contestId: "contest-pmpe-qopm",
+      subjectId: "sub-qopm-rlm",
+      canonicalSubjectId: "csub-rlm",
+      topicName: "Introd. Medidas e dispersão",
+      mode: "manual",
+      durationMinutes: 120,
+      questionsSolved: 0,
+      questionsCorrect: 0,
+      notes: "",
+      sessionDate: "2026-12-10",
+      createdAt: "2026-12-14T23:00:00Z",
+    },
+  ];
+  legacyV42.errorRecords = [
+    {
+      id: "err-cross-contest-sd",
+      userId: legacyV42.user.id,
+      questionId: rlmOnly.find((q) => q.subjectId === "sub-sd-rlm")?.id || "q-pmpe24-sd-27",
+      contestId: "contest-pmpe-qopm",
+      subjectId: "sub-sd-rlm",
+      topicName: "Lógica Proposicional",
+      errorCount: 1,
+      reattemptCount: 0,
+      resolvedAfterRetry: false,
+      personalNotes: "",
+      errorReason: "Erro cross-concurso",
+      isReviewed: false,
+      lastErrorAt: "2026-12-14T23:00:00Z",
+    },
+  ];
+
+  const migratedV43 = migrateDatabaseToV2(legacyV42);
+  const crossMetrics = computeContestMetrics(migratedV43, "contest-pmpe-qopm");
+  const qopmRlmPerf = crossMetrics.bySubject.find((s) => s.subjectId === "sub-qopm-rlm");
+  const migratedBackupStr = await createSanitizedBackup(legacyV42);
+  const replacedV43 = await parseAndRestoreBackup(migratedBackupStr, baseDb, "replace");
+
+  if (
+    migratedV43.subjects.find((s) => s.id === "sub-qopm-rlm")?.name === "Raciocínio Lógico" &&
+    migratedV43.subjects.some((s) => s.id === "sub-qopm-estatistica") &&
+    migratedV43.editalEquivalences.some((e) => e.canonicalSubjectId === "csub-estatistica") &&
+    migratedV43.studySessions.length === 1 &&
+    migratedV43.studySessions[0].id === "sess-real-emy-1" &&
+    qopmRlmPerf?.pendingErrors === 1 &&
+    replacedV43.ok &&
+    replacedV43.nextDb.editalEquivalences.some((e) => e.canonicalSubjectId === "csub-estatistica") &&
+    replacedV43.nextDb.studySessions.length === 1
+  ) {
+    pass("Migração v4.2 -> v4.3 e bugfix cross-concurso: 100% do histórico real preservado, Estatística injetada no migrate e no restore replace, e erros cross-concurso contabilizados corretamente");
+  } else {
+    fail(`Falha na migração v4.3/cross-concurso: rlmName=${migratedV43.subjects.find((s) => s.id === "sub-qopm-rlm")?.name}, pendingErr=${qopmRlmPerf?.pendingErrors}, replaceOk=${replacedV43.ok}`);
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Cloud,
@@ -43,6 +43,21 @@ export default function PerfilPage() {
   const [dailyHoursGoal, setDailyHoursGoal] = useState(String(db.user.dailyHoursGoal));
   const [dailyQuestionsGoal, setDailyQuestionsGoal] = useState(String(db.user.dailyQuestionsGoal));
   const [profileSaved, setProfileSaved] = useState(false);
+
+  // Sincroniza campos caso o perfil hidrate do Supabase após a montagem inicial
+  useEffect(() => {
+    setDisplayName(db.user.displayName);
+    setFullName(db.user.fullName);
+    setBio(db.user.bio);
+    setDailyHoursGoal(String(db.user.dailyHoursGoal));
+    setDailyQuestionsGoal(String(db.user.dailyQuestionsGoal));
+  }, [
+    db.user.displayName,
+    db.user.fullName,
+    db.user.bio,
+    db.user.dailyHoursGoal,
+    db.user.dailyQuestionsGoal,
+  ]);
 
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");

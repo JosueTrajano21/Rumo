@@ -868,12 +868,25 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
   if (!raw || !Array.isArray(raw.contests)) return seed;
 
   const existingSubjectsMap = new Map(SEED_SUBJECTS.map((s) => [s.id, s]));
-  const mergedSubjects: typeof SEED_SUBJECTS = (raw.subjects ?? seed.subjects).map((s) => ({
-    ...s,
-    canonicalSubjectId:
-      s.canonicalSubjectId ?? existingSubjectsMap.get(s.id)?.canonicalSubjectId,
-  }));
-  // Garante novas disciplinas complementares para equivalência sem remover as existentes
+  const mergedSubjects: typeof SEED_SUBJECTS = (raw.subjects ?? seed.subjects).map((s) => {
+    const seedMatch = existingSubjectsMap.get(s.id);
+    // Separação obrigatória RLM / Estatística: atualiza rótulos legados mesclados em snapshots antigos
+    if (s.id === "sub-qopm-rlm" && seedMatch) {
+      return {
+        ...s,
+        name: seedMatch.name,
+        shortName: seedMatch.shortName,
+        canonicalSubjectId: seedMatch.canonicalSubjectId,
+        orderIndex: seedMatch.orderIndex,
+      };
+    }
+    return {
+      ...s,
+      canonicalSubjectId: s.canonicalSubjectId ?? seedMatch?.canonicalSubjectId,
+      orderIndex: seedMatch?.orderIndex ?? s.orderIndex,
+    };
+  });
+  // Garante novas disciplinas complementares (incl. Estatística separada) sem remover as existentes
   for (const seedSub of SEED_SUBJECTS) {
     if (!mergedSubjects.some((s) => s.id === seedSub.id)) {
       mergedSubjects.push(seedSub);
@@ -888,10 +901,10 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     const meta = QUESTION_CANONICAL_ENRICHMENT[a.questionId];
     return {
       ...a,
-      canonicalSubjectId: a.canonicalSubjectId ?? q?.canonicalSubjectId ?? meta?.canonicalSubjectId,
-      canonicalTopicId: a.canonicalTopicId ?? q?.canonicalTopicId ?? meta?.canonicalTopicId,
-      canonicalSubtopicId: a.canonicalSubtopicId ?? q?.canonicalSubtopicId ?? meta?.canonicalSubtopicId,
-      subtopicName: a.subtopicName ?? q?.subtopicName ?? meta?.subtopicName,
+      canonicalSubjectId: q?.canonicalSubjectId ?? a.canonicalSubjectId ?? meta?.canonicalSubjectId,
+      canonicalTopicId: q?.canonicalTopicId ?? a.canonicalTopicId ?? meta?.canonicalTopicId,
+      canonicalSubtopicId: q?.canonicalSubtopicId ?? a.canonicalSubtopicId ?? meta?.canonicalSubtopicId,
+      subtopicName: q?.subtopicName ?? a.subtopicName ?? meta?.subtopicName,
     };
   });
 
@@ -911,8 +924,8 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     const q = qMap.get(e.questionId);
     return {
       ...e,
-      canonicalTopicId: e.canonicalTopicId ?? q?.canonicalTopicId,
-      canonicalSubtopicId: e.canonicalSubtopicId ?? q?.canonicalSubtopicId,
+      canonicalTopicId: q?.canonicalTopicId ?? e.canonicalTopicId,
+      canonicalSubtopicId: q?.canonicalSubtopicId ?? e.canonicalSubtopicId,
     };
   });
 
@@ -920,8 +933,8 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     const q = r.questionId ? qMap.get(r.questionId) : undefined;
     return {
       ...r,
-      canonicalTopicId: r.canonicalTopicId ?? q?.canonicalTopicId,
-      canonicalSubtopicId: r.canonicalSubtopicId ?? q?.canonicalSubtopicId,
+      canonicalTopicId: q?.canonicalTopicId ?? r.canonicalTopicId,
+      canonicalSubtopicId: q?.canonicalSubtopicId ?? r.canonicalSubtopicId,
     };
   });
 
@@ -972,11 +985,61 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     })),
   ];
 
-  const mergedCanonicalSubjects = mergeById(raw.canonicalSubjects, seed.canonicalSubjects);
-  const mergedCanonicalTopics = mergeById(raw.canonicalTopics, seed.canonicalTopics);
-  const mergedCanonicalSubtopics = mergeById(raw.canonicalSubtopics, seed.canonicalSubtopics);
-  const mergedEquivalences = mergeById(raw.editalEquivalences, seed.editalEquivalences);
-  const mergedTopics = mergeById(raw.topics, seed.topics);
+  const seedCanonSubMap = new Map(seed.canonicalSubjects.map((s) => [s.id, s]));
+  const seedCanonTopMap = new Map(seed.canonicalTopics.map((t) => [t.id, t]));
+  const seedCanonSubtopMap = new Map(seed.canonicalSubtopics.map((st) => [st.id, st]));
+  const seedTopMap = new Map(seed.topics.map((t) => [t.id, t]));
+  const seedEqMap = new Map(seed.editalEquivalences.map((eq) => [eq.id, eq]));
+
+  const normalizedRawCanonSubs = (raw.canonicalSubjects ?? seed.canonicalSubjects).map((s) => {
+    const def = seedCanonSubMap.get(s.id);
+    if (s.id === "csub-rlm" && def) return def;
+    return def ? { ...s, orderIndex: def.orderIndex } : s;
+  });
+  const normalizedRawCanonTopics = (raw.canonicalTopics ?? seed.canonicalTopics).map((t) => {
+    const def = seedCanonTopMap.get(t.id);
+    if (t.id === "ctop-rlm-comb-estat" && def) return def;
+    return t;
+  });
+  const normalizedRawCanonSubtopics = (raw.canonicalSubtopics ?? seed.canonicalSubtopics).map((st) => {
+    const def = seedCanonSubtopMap.get(st.id);
+    if (st.id === "csubtop-rlm-prob-estat" && def) return def;
+    return st;
+  });
+  const normalizedRawTopics = (raw.topics ?? seed.topics).map((t) => {
+    const def = seedTopMap.get(t.id);
+    if (t.id === "top-rlm-comb" && def) return def;
+    return t;
+  });
+  const normalizedRawEquivalences = (raw.editalEquivalences ?? seed.editalEquivalences).map((eq) => {
+    const def = seedEqMap.get(eq.id);
+    if (
+      def &&
+      eq.id.startsWith("eq-rlm-estat-") &&
+      /estat[íi]stica/i.test(eq.editalTopicLabel)
+    ) {
+      return { ...eq, editalTopicLabel: def.editalTopicLabel };
+    }
+    return eq;
+  });
+
+  // Atualiza item et-24-10 do edital QOPM 2023 para refletir Estatística como disciplina distinta
+  const seedEditalTopicEt2410 = seed.editalDocuments
+    .find((ed) => ed.id === "edital-qopm-2023")
+    ?.topics.find((t) => t.id === "et-24-10");
+  const normalizedEditalDocuments = (raw.editalDocuments ?? seed.editalDocuments).map((ed) => {
+    if (ed.id !== "edital-qopm-2023" || !seedEditalTopicEt2410) return ed;
+    return {
+      ...ed,
+      topics: ed.topics.map((t) => (t.id === "et-24-10" ? seedEditalTopicEt2410 : t)),
+    };
+  });
+
+  const mergedCanonicalSubjects = mergeById(normalizedRawCanonSubs, seed.canonicalSubjects);
+  const mergedCanonicalTopics = mergeById(normalizedRawCanonTopics, seed.canonicalTopics);
+  const mergedCanonicalSubtopics = mergeById(normalizedRawCanonSubtopics, seed.canonicalSubtopics);
+  const mergedEquivalences = mergeById(normalizedRawEquivalences, seed.editalEquivalences);
+  const mergedTopics = mergeById(normalizedRawTopics, seed.topics);
 
   // Preserva apenas validações manuais reais da usuária (descarta matriz estática legada cls-1..cls-38)
   const mergedClassifications = (raw.questionClassifications ?? []).filter(
@@ -1002,6 +1065,7 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     canonicalTopics: mergedCanonicalTopics,
     canonicalSubtopics: mergedCanonicalSubtopics,
     editalEquivalences: mergedEquivalences,
+    editalDocuments: normalizedEditalDocuments,
     subjects: mergedSubjects,
     topics: mergedTopics,
     exams: mergedExams,

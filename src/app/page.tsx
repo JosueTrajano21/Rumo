@@ -114,7 +114,7 @@ export default function DashboardPage() {
             <p className="text-sm text-blue-100/90 leading-relaxed">
               {metrics.pendingReviewsCount > 0 || metrics.pendingErrorsCount > 0
                 ? `Você tem ${metrics.pendingReviewsCount} revisão(ões) espaçada(s) e ${metrics.pendingErrorsCount} erro(s) pendente(s) no Caderno de Erros para consolidar hoje.`
-                : "Suas revisões estão em dia! Excelente ritmo de preparação para o QOPM."}
+                : `Suas revisões estão em dia! Excelente ritmo de preparação para ${activeContest.shortName}.`}
             </p>
           </div>
 
@@ -282,7 +282,7 @@ export default function DashboardPage() {
         <KpiCard
           label="Aproveitamento"
           value={`${metrics.accuracyPercent}%`}
-          sub={metrics.accuracyPercent >= 80 ? "Acima da meta QOPM (80%)" : "Meta recomendada: 80%+"}
+          sub={metrics.accuracyPercent >= 80 ? `Acima da meta ${activeContest.shortName} (80%)` : "Meta recomendada: 80%+"}
           icon={TrendingUp}
           iconBg={
             metrics.accuracyPercent >= 80
@@ -630,7 +630,7 @@ export default function DashboardPage() {
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
               Atacar seus erros recorrentes antes de iniciar novos assuntos acelera a retenção de
-              longo prazo nas disciplinas de peso 2 do QOPM.
+              longo prazo nas disciplinas prioritárias de {activeContest.shortName}.
             </p>
           </div>
           <div className="mt-4 flex items-center gap-3">

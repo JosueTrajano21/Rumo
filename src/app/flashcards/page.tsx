@@ -12,6 +12,7 @@ import {
 import { useApp } from "@/context/AppContext";
 import { ProvenanceTag } from "@/components/ui/ProvenanceTag";
 import { formatBrDate, toYmd } from "@/lib/dateUtils";
+import { resolveContestSubjectId } from "@/lib/equivalence";
 
 export default function FlashcardsPage() {
   const {
@@ -44,12 +45,19 @@ export default function FlashcardsPage() {
 
   const contestCards = useMemo(
     () =>
-      db.flashcards.filter(
-        (fc) =>
-          fc.contestId === db.activeContestId &&
-          (subjectFilter === "all" || fc.subjectId === subjectFilter)
-      ),
-    [db.flashcards, db.activeContestId, subjectFilter]
+      db.flashcards.filter((fc) => {
+        if (fc.contestId !== db.activeContestId) return false;
+        if (subjectFilter === "all") return true;
+        const fcSubj = db.subjects.find((s) => s.id === fc.subjectId);
+        const resolved = resolveContestSubjectId(
+          db,
+          db.activeContestId,
+          fcSubj?.canonicalSubjectId,
+          fc.subjectId
+        );
+        return resolved === subjectFilter || fc.subjectId === subjectFilter;
+      }),
+    [db, subjectFilter]
   );
 
   const pendingCards = useMemo(
@@ -259,7 +267,14 @@ export default function FlashcardsPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {contestCards.map((fc) => {
-                const subj = db.subjects.find((s) => s.id === fc.subjectId);
+                const rawSubj = db.subjects.find((s) => s.id === fc.subjectId);
+                const resolvedSubId = resolveContestSubjectId(
+                  db,
+                  db.activeContestId,
+                  rawSubj?.canonicalSubjectId,
+                  fc.subjectId
+                );
+                const subj = db.subjects.find((s) => s.id === resolvedSubId) ?? rawSubj;
                 const isDue = fc.nextReviewDate <= today;
                 return (
                   <div
