@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   CalendarPlus,
   CheckCircle2,
+  Download,
+  ExternalLink,
   FileSearch,
   FileUp,
   GitCompare,
@@ -11,9 +14,11 @@ import {
   MinusCircle,
   PlusCircle,
   RefreshCw,
+  ShieldCheck,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 import { EditalDiffStatus, EditalDocument } from "@/types/domain";
+import { EDITAL_2026_OFFICIAL_META } from "@/data/editalPmpe2026Matrix";
 import { extractTextFromPdfFile, parseEditalTextToTopics } from "@/lib/pdfExtractor";
 import { ProvenanceTag } from "@/components/ui/ProvenanceTag";
 import { addDaysYmd, toYmd } from "@/lib/dateUtils";
@@ -125,36 +130,80 @@ export default function EditaisPage() {
 
       {/* Editais Comparados */}
       {currentEdital ? (
-        <section className="rounded-2xl bg-gradient-to-r from-[#3B1569] to-[#5B21B6] p-5 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
-              <GitCompare className="h-4 w-4" /> Comparativo Ativo
+        <section className="rounded-2xl bg-gradient-to-r from-[#3B1569] to-[#5B21B6] p-5 text-white space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                <GitCompare className="h-4 w-4" /> Comparativo Ativo
+              </div>
+              <h2 className="text-base sm:text-lg font-extrabold">{currentEdital.title}</h2>
+              <p className="text-xs text-purple-200">
+                {previousEdital
+                  ? `Comparado automaticamente com: ${previousEdital.title}`
+                  : "Edital base cadastrado neste concurso."}
+              </p>
             </div>
-            <h2 className="text-base sm:text-lg font-extrabold">{currentEdital.title}</h2>
-            <p className="text-xs text-purple-200">
-              {previousEdital
-                ? `Comparado automaticamente com: ${previousEdital.title}`
-                : "Edital base cadastrado neste concurso."}
-            </p>
+            <div className="grid grid-cols-4 gap-2 text-center shrink-0">
+              <div className="rounded-xl bg-white/10 px-3 py-2">
+                <div className="text-lg font-extrabold">{counts.mantido}</div>
+                <div className="text-[10px] text-purple-200 uppercase">Mantidos</div>
+              </div>
+              <div className="rounded-xl bg-emerald-500/25 px-3 py-2">
+                <div className="text-lg font-extrabold text-emerald-200">{counts.novo}</div>
+                <div className="text-[10px] text-emerald-100 uppercase">Novos</div>
+              </div>
+              <div className="rounded-xl bg-amber-500/25 px-3 py-2">
+                <div className="text-lg font-extrabold text-amber-200">{counts.alterado}</div>
+                <div className="text-[10px] text-amber-100 uppercase">Alterados</div>
+              </div>
+              <div className="rounded-xl bg-rose-500/25 px-3 py-2">
+                <div className="text-lg font-extrabold text-rose-200">{counts.removido}</div>
+                <div className="text-[10px] text-rose-100 uppercase">Removidos</div>
+              </div>
+            </div>
           </div>
-          <div className="grid grid-cols-4 gap-2 text-center">
-            <div className="rounded-xl bg-white/10 px-3 py-2">
-              <div className="text-lg font-extrabold">{counts.mantido}</div>
-              <div className="text-[10px] text-purple-200 uppercase">Mantidos</div>
+
+          {activeContest.id === "contest-pmpe-qopm" && (
+            <div className="rounded-xl bg-slate-950/30 border border-white/15 p-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div className="space-y-1 text-xs">
+                <div className="inline-flex items-center gap-1.5 font-bold text-emerald-300">
+                  <ShieldCheck className="h-4 w-4" />
+                  {EDITAL_2026_OFFICIAL_META.editalNumber} · Prova Objetiva + Redação em{" "}
+                  <span className="underline">{EDITAL_2026_OFFICIAL_META.examDate}</span>
+                </div>
+                <p className="text-[11px] text-purple-100/90 leading-relaxed">
+                  {EDITAL_2026_OFFICIAL_META.retificationsSummary} Conferido 100% literalmente contra o Anexo II (
+                  <strong>{EDITAL_2026_OFFICIAL_META.rowsTotal} itens</strong> auditados em{" "}
+                  <strong>{EDITAL_2026_OFFICIAL_META.validatedExamsTotal} provas militares AOCP</strong>).
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <a
+                  href={EDITAL_2026_OFFICIAL_META.localPdfDownloadPath}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#3B1569] hover:bg-amber-300 transition"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Edital Verticalizado 2026 (PDF)
+                </a>
+                <Link
+                  href="/incidencia"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 border border-white/20 px-3 py-2 text-xs font-bold text-white hover:bg-white/25 transition"
+                >
+                  Matriz 269 Itens (Radar)
+                </Link>
+                <a
+                  href={EDITAL_2026_OFFICIAL_META.portalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-purple-100 hover:bg-white/20 transition"
+                >
+                  AOCP #714 <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
             </div>
-            <div className="rounded-xl bg-emerald-500/25 px-3 py-2">
-              <div className="text-lg font-extrabold text-emerald-200">{counts.novo}</div>
-              <div className="text-[10px] text-emerald-100 uppercase">Novos</div>
-            </div>
-            <div className="rounded-xl bg-amber-500/25 px-3 py-2">
-              <div className="text-lg font-extrabold text-amber-200">{counts.alterado}</div>
-              <div className="text-[10px] text-amber-100 uppercase">Alterados</div>
-            </div>
-            <div className="rounded-xl bg-rose-500/25 px-3 py-2">
-              <div className="text-lg font-extrabold text-rose-200">{counts.removido}</div>
-              <div className="text-[10px] text-rose-100 uppercase">Removidos</div>
-            </div>
-          </div>
+          )}
         </section>
       ) : (
         <div className="rounded-2xl bg-white p-6 border border-slate-200 text-sm text-slate-600">

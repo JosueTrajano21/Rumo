@@ -13,6 +13,21 @@ import { deduplicateQuestions, getQuestionOriginContest } from "./questionFilter
 export const INSUFFICIENT_HISTORY_MESSAGE =
   "Dados insuficientes para calcular a incidência histórica deste concurso.";
 
+export type ExamCargoTier = "oficial" | "soldado" | "outro";
+export type RadarConfidenceLevel = "alta" | "moderada" | "baixa";
+
+export function inferExamCargoTier(ex: Pick<Exam, "area" | "positionId" | "originPositionName" | "originContestName" | "title">): ExamCargoTier {
+  if (ex.area !== "policia_militar") return "outro";
+  const text = `${ex.originPositionName || ""} ${ex.originContestName || ""} ${ex.title || ""}`;
+  if (ex.positionId === "pos-qopm" || /\b(oficial|cadete|tenente|cfo|qopm|qoc)\b/i.test(text)) {
+    return "oficial";
+  }
+  if (ex.positionId === "pos-sd-pmpe" || /\b(soldado|pra[çc]a|qpmp|qpmg|qbmg|qppm)\b/i.test(text)) {
+    return "soldado";
+  }
+  return "outro";
+}
+
 export interface RadarScope {
   mode: "contest" | "combined";
   /** Usado quando mode === "contest" (ex.: contest-pmpe-qopm, contest-pmpe-sd, contest-pcpe, contest-pppe, contest-oab-pe) */
@@ -20,6 +35,8 @@ export interface RadarScope {
   /** Filtros explícitos quando mode === "combined" (sempre rotulado como Análise Combinada) */
   areas?: ExamArea[];
   boardIds?: string[];
+  /** Filtro explícito por nível de cargo militar (Oficial/Cadete vs Soldado) — impede mistura acidental */
+  cargoTiers?: ExamCargoTier[];
   originContests?: string[];
   examIds?: string[];
   yearFrom?: number;
@@ -34,6 +51,7 @@ export interface RadarSourceDocument {
   originContestName: string;
   positionName: string;
   area: ExamArea;
+  cargoTier: ExamCargoTier;
   boardId: string;
   boardName: string;
   year: number;
@@ -61,11 +79,17 @@ export interface RadarTopicRow {
   totalQuestionCount: number;
   examsPresent: number;
   examsTotal: number;
+  oficialExamsPresent: number;
+  oficialExamsTotal: number;
+  soldadoExamsPresent: number;
+  soldadoExamsTotal: number;
   examPresencePercent: number;
   questionSharePercent: number;
   examsPresentList: string[];
   computedLevel: IncidenceLevel;
   effectiveLevel: IncidenceLevel;
+  confidenceLevel: RadarConfidenceLevel;
+  confidenceNote: string;
   manuallyVerified: boolean;
   manualClassification?: QuestionClassification;
   validationHistory: IncidenceValidationRecord[];
@@ -79,6 +103,8 @@ export interface RadarAnalysisResult {
   scopeSubtitle: string;
   areasIncluded: ExamArea[];
   boardsIncluded: string[];
+  oficialExamsCount: number;
+  soldadoExamsCount: number;
   hasSufficientHistory: boolean;
   insufficientHistoryMessage: string | null;
   latestExam: RadarSourceDocument | null;
@@ -193,6 +219,10 @@ export function computeRadarAnalysis(
       if (scope.boardIds && scope.boardIds.length > 0 && !scope.boardIds.includes(ex.examBoardId)) {
         return false;
       }
+      if (scope.cargoTiers && scope.cargoTiers.length > 0) {
+        const tier = inferExamCargoTier(ex);
+        if (!scope.cargoTiers.includes(tier)) return false;
+      }
       if (scope.originContests && scope.originContests.length > 0) {
         const oc = ex.originContestName || ex.title;
         if (!scope.originContests.includes(oc)) return false;
@@ -239,6 +269,7 @@ export function computeRadarAnalysis(
         originContestName: ex.originContestName || ex.title,
         positionName: ex.originPositionName || db.positions.find((p) => p.id === ex.positionId)?.name || "Cargo Oficial",
         area: ex.area,
+        cargoTier: inferExamCargoTier(ex),
         boardId: ex.examBoardId,
         boardName: board?.name ?? "Banca Oficial",
         year: ex.year,
@@ -256,6 +287,9 @@ export function computeRadarAnalysis(
 
   const latestExam = analyzedExams[0] ?? null;
   const totalExamsAnalyzed = analyzedExams.length;
+  const oficialExamsCount = analyzedExams.filter((e) => e.cargoTier === "oficial").length;
+  const soldadoExamsCount = analyzedExams.filter((e) => e.cargoTier === "soldado").length;
+  const examCargoTierMap = new Map(analyzedExams.map((e) => [e.examId, e.cargoTier]));
   const hasSufficientHistory = totalExamsAnalyzed >= 2;
   const insufficientHistoryMessage = hasSufficientHistory ? null : INSUFFICIENT_HISTORY_MESSAGE;
 
@@ -329,6 +363,13 @@ export function computeRadarAnalysis(
       ) ?? db.subjects.find((s) => s.canonicalSubjectId === bucket.canonicalSubjectId);
 
     const examsPresent = bucket.examIds.size;
+    let oficialExamsPresent = 0;
+    let soldadoExamsPresent = 0;
+    for (const eid of bucket.examIds) {
+      const tier = examCargoTierMap.get(eid);
+      if (tier === "oficial") oficialExamsPresent += 1;
+      else if (tier === "soldado") soldadoExamsPresent += 1;
+    }
     const examPresencePercent =
       totalExamsAnalyzed > 0
         ? Math.round((examsPresent / totalExamsAnalyzed) * 1000) / 10
@@ -339,6 +380,14 @@ export function computeRadarAnalysis(
         : 0;
 
     const computedLevel = computeProportionalIncidenceLevel(examsPresent, totalExamsAnalyzed);
+    const confidenceLevel: RadarConfidenceLevel =
+      totalExamsAnalyzed >= 5 ? "alta" : totalExamsAnalyzed === 4 ? "moderada" : "baixa";
+    const confidenceNote =
+      confidenceLevel === "alta"
+        ? `Alta confiança (${totalExamsAnalyzed} provas oficiais)`
+        : confidenceLevel === "moderada"
+        ? `Confiança moderada (${totalExamsAnalyzed} provas oficiais)`
+        : `Estimativa de baixa confiança (amostra N = ${totalExamsAnalyzed} prova${totalExamsAnalyzed === 1 ? "" : "s"})`;
 
     const manual = manualClsList.find(
       (m) =>
@@ -370,11 +419,17 @@ export function computeRadarAnalysis(
       totalQuestionCount: bucket.questions.length,
       examsPresent,
       examsTotal: totalExamsAnalyzed,
+      oficialExamsPresent,
+      oficialExamsTotal: oficialExamsCount,
+      soldadoExamsPresent,
+      soldadoExamsTotal: soldadoExamsCount,
       examPresencePercent,
       questionSharePercent,
       examsPresentList: Array.from(bucket.examIds).map((id) => examTitleMap.get(id) ?? id),
       computedLevel,
       effectiveLevel,
+      confidenceLevel,
+      confidenceNote,
       manuallyVerified: Boolean(manual?.manuallyVerified),
       manualClassification: manual,
       validationHistory: manual?.validationHistory ?? [],
@@ -456,6 +511,8 @@ export function computeRadarAnalysis(
     scopeSubtitle,
     areasIncluded,
     boardsIncluded,
+    oficialExamsCount,
+    soldadoExamsCount,
     hasSufficientHistory,
     insufficientHistoryMessage,
     latestExam,

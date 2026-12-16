@@ -296,33 +296,58 @@ export async function parseAndRestoreBackup(
   if (mode === "replace") {
     const hydratedQuestions = enrichQuestionsWithTaxonomy(incomingData.questions ?? []);
     const qMap = new Map(hydratedQuestions.map((q) => [q.id, q]));
-    // Mescla equivalências novas do sistema (ex.: Estatística separada) preservando validações da usuária
+    // Mescla equivalências novas do sistema (incl. Edital 001/2026) removendo mistura indevida Soldado->Oficial
+    const removedSoldierOnlyEqs = new Set([
+      "eq-histpe-contest-pmpe-qopm",
+      "eq-histpe-col-contest-pmpe-qopm",
+    ]);
     const mergedReplaceEqs = mergeById(
-      (incomingData.editalEquivalences ?? []).map((eq) =>
-        eq.id.startsWith("eq-rlm-estat-") && /estat[íi]stica/i.test(eq.editalTopicLabel)
-          ? {
-              ...eq,
-              editalTopicLabel:
-                currentDb.editalEquivalences.find((c) => c.id === eq.id)?.editalTopicLabel ??
-                eq.editalTopicLabel,
-            }
-          : eq
-      ),
+      (incomingData.editalEquivalences ?? [])
+        .filter((eq) => !removedSoldierOnlyEqs.has(eq.id))
+        .map((eq) =>
+          eq.id.startsWith("eq-rlm-estat-") && /estat[íi]stica/i.test(eq.editalTopicLabel)
+            ? {
+                ...eq,
+                editalTopicLabel:
+                  currentDb.editalEquivalences.find((c) => c.id === eq.id)?.editalTopicLabel ??
+                  eq.editalTopicLabel,
+              }
+            : eq
+        ),
       currentDb.editalEquivalences
     ).merged;
 
+    const currentEdital2026 = currentDb.editalDocuments.find((ed) => ed.id === "edital-qopm-2026");
     const currentEt2410 = currentDb.editalDocuments
       .find((ed) => ed.id === "edital-qopm-2023")
       ?.topics.find((t) => t.id === "et-24-10");
-    const mergedReplaceEditals = (incomingData.editalDocuments ?? currentDb.editalDocuments).map(
+    const baseIncomingEditals = incomingData.editalDocuments ?? currentDb.editalDocuments;
+    const hasCustomNewer2026 = baseIncomingEditals.some(
       (ed) =>
-        ed.id === "edital-qopm-2023" && currentEt2410
-          ? {
-              ...ed,
-              topics: ed.topics.map((t) => (t.id === "et-24-10" ? currentEt2410 : t)),
-            }
-          : ed
+        ed.contestId === "contest-pmpe-qopm" &&
+        ed.provenance !== "official" &&
+        ed.year >= 2026 &&
+        ed.id !== "edital-qopm-2026"
     );
+    const normalizedReplaceEditals = baseIncomingEditals.map((ed) => {
+      if (ed.id === "edital-qopm-2026" && currentEdital2026) {
+        return { ...currentEdital2026, isCurrent: !hasCustomNewer2026 };
+      }
+      if (ed.id === "edital-qopm-2023") {
+        return {
+          ...ed,
+          isCurrent: false,
+          topics: currentEt2410
+            ? ed.topics.map((t) => (t.id === "et-24-10" ? currentEt2410 : t))
+            : ed.topics,
+        };
+      }
+      return ed;
+    });
+    const mergedReplaceEditals =
+      currentEdital2026 && !normalizedReplaceEditals.some((ed) => ed.id === "edital-qopm-2026")
+        ? [{ ...currentEdital2026, isCurrent: !hasCustomNewer2026 }, ...normalizedReplaceEditals]
+        : normalizedReplaceEditals;
 
     const syncedAnswers = incomingData.userAnswers.map((a) => {
       const q = qMap.get(a.questionId);

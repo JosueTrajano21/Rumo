@@ -8,6 +8,9 @@ import {
   BookOpenCheck,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Download,
   Edit3,
   ExternalLink,
   FileText,
@@ -15,6 +18,7 @@ import {
   History,
   Info,
   Layers,
+  Search,
   Shield,
   Target,
   TrendingUp,
@@ -37,10 +41,17 @@ import {
 } from "@/types/domain";
 import {
   computeRadarAnalysis,
+  ExamCargoTier,
+  inferExamCargoTier,
   RadarScope,
   RadarTopicRow,
 } from "@/lib/radarEngine";
 import { PENDING_OFFICIAL_EXAMS_CATALOG } from "@/data/seedCatalog";
+import {
+  AUDITED_AOCP_EXAMS_SOURCES,
+  EDITAL_2026_OFFICIAL_META,
+  EDITAL_PMPE_2026_MATRIX,
+} from "@/data/editalPmpe2026Matrix";
 import { formatBrDate } from "@/lib/dateUtils";
 
 const LEVEL_META: Record<
@@ -82,10 +93,11 @@ export default function IncidenciaPage() {
 
   // Controles da Análise Combinada explícita
   const [combinedPreset, setCombinedPreset] = useState<
-    "mil_aocp" | "mil_all" | "civil_all" | "penal_all" | "custom"
-  >("mil_aocp");
+    "mil_aocp_oficial" | "mil_aocp_soldado" | "mil_aocp" | "mil_all" | "civil_all" | "penal_all" | "custom"
+  >("mil_aocp_oficial");
   const [combinedAreas, setCombinedAreas] = useState<ExamArea[]>(["policia_militar"]);
   const [combinedBoardIds, setCombinedBoardIds] = useState<string[]>(["board-aocp"]);
+  const [combinedCargoTiers, setCombinedCargoTiers] = useState<ExamCargoTier[]>([]);
   const [combinedExamIds, setCombinedExamIds] = useState<string[]>([]);
   const [yearFrom, setYearFrom] = useState<string>("");
   const [yearTo, setYearTo] = useState<string>("");
@@ -94,6 +106,14 @@ export default function IncidenciaPage() {
   const [radarSubjectId, setRadarSubjectId] = useState<string>("all");
   const [levelFilter, setLevelFilter] = useState<"all" | IncidenceLevel>("all");
   const [showSources, setShowSources] = useState(false);
+
+  // Filtros da Matriz Completa Auditada do Edital nº 001/2026 (exclusiva PMPE Oficial / AOCP Militar)
+  const [showEdital2026Matrix, setShowEdital2026Matrix] = useState(false);
+  const [matrixDiscipline, setMatrixDiscipline] = useState<string>("all");
+  const [matrixLevel, setMatrixLevel] = useState<"all" | "alta" | "media" | "baixa">("all");
+  const [matrixOnlyLowConf, setMatrixOnlyLowConf] = useState(false);
+  const [matrixSearch, setMatrixSearch] = useState("");
+  const [matrixShowAll, setMatrixShowAll] = useState(false);
 
   // Modal de validação manual com auditoria completa (Parte 1 — Seção 4)
   const [validatingRow, setValidatingRow] = useState<RadarTopicRow | null>(null);
@@ -116,13 +136,33 @@ export default function IncidenciaPage() {
         contestId: selectedContestId,
       };
     }
+    if (combinedPreset === "mil_aocp_oficial") {
+      return {
+        mode: "combined",
+        contestId: selectedContestId,
+        areas: ["policia_militar"],
+        boardIds: ["board-aocp"],
+        cargoTiers: ["oficial"],
+        combinedLabel: "Provas Militares AOCP — Oficial / Cadete (sem Soldado)",
+      };
+    }
+    if (combinedPreset === "mil_aocp_soldado") {
+      return {
+        mode: "combined",
+        contestId: selectedContestId,
+        areas: ["policia_militar"],
+        boardIds: ["board-aocp"],
+        cargoTiers: ["soldado"],
+        combinedLabel: "Provas Militares AOCP — Soldado (referência complementar)",
+      };
+    }
     if (combinedPreset === "mil_aocp") {
       return {
         mode: "combined",
         contestId: selectedContestId,
         areas: ["policia_militar"],
         boardIds: ["board-aocp"],
-        combinedLabel: "Provas Militares — Instituto AOCP",
+        combinedLabel: "Provas Militares — Instituto AOCP (Oficial/Cadete + Soldado)",
       };
     }
     if (combinedPreset === "mil_all") {
@@ -154,6 +194,7 @@ export default function IncidenciaPage() {
       contestId: selectedContestId,
       areas: combinedAreas.length > 0 ? combinedAreas : undefined,
       boardIds: combinedBoardIds.length > 0 ? combinedBoardIds : undefined,
+      cargoTiers: combinedCargoTiers.length > 0 ? combinedCargoTiers : undefined,
       examIds: combinedExamIds.length > 0 ? combinedExamIds : undefined,
       yearFrom: yearFrom ? Number(yearFrom) : undefined,
       yearTo: yearTo ? Number(yearTo) : undefined,
@@ -165,6 +206,7 @@ export default function IncidenciaPage() {
     combinedPreset,
     combinedAreas,
     combinedBoardIds,
+    combinedCargoTiers,
     combinedExamIds,
     yearFrom,
     yearTo,
@@ -176,18 +218,57 @@ export default function IncidenciaPage() {
     [db.contests, selectedContestId, activeContest]
   );
 
-  // Exames elegíveis no seletor customizado respeitando área(s) selecionada(s)
+  // Exames elegíveis no seletor customizado respeitando área(s) e cargo selecionados
   const customExamOptions = useMemo(
     () =>
       db.exams
         .filter((ex) => {
           if (combinedAreas.length > 0 && !combinedAreas.includes(ex.area)) return false;
           if (combinedBoardIds.length > 0 && !combinedBoardIds.includes(ex.examBoardId)) return false;
+          if (combinedCargoTiers.length > 0 && !combinedCargoTiers.includes(inferExamCargoTier(ex))) {
+            return false;
+          }
           return true;
         })
         .sort((a, b) => b.year - a.year || a.title.localeCompare(b.title)),
-    [db.exams, combinedAreas, combinedBoardIds]
+    [db.exams, combinedAreas, combinedBoardIds, combinedCargoTiers]
   );
+
+  // Matriz completa do Edital 001/2026: exibida ESTRITAMENTE quando PMPE Oficial ou recorte Militar AOCP está ativo
+  const showEdital2026Section = useMemo(() => {
+    if (radarMode === "contest") return selectedContestId === "contest-pmpe-qopm";
+    return (
+      combinedPreset === "mil_aocp_oficial" ||
+      combinedPreset === "mil_aocp" ||
+      combinedPreset === "mil_aocp_soldado"
+    );
+  }, [radarMode, selectedContestId, combinedPreset]);
+
+  const matrixDisciplineOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const r of EDITAL_PMPE_2026_MATRIX) {
+      if (!map.has(r.disciplineKey)) map.set(r.disciplineKey, r.disciplineTitle);
+    }
+    return Array.from(map.entries());
+  }, []);
+
+  const filteredMatrixRows = useMemo(() => {
+    const q = matrixSearch.trim().toLowerCase();
+    return EDITAL_PMPE_2026_MATRIX.filter((r) => {
+      if (matrixDiscipline !== "all" && r.disciplineKey !== matrixDiscipline) return false;
+      if (matrixLevel !== "all" && r.incidenceLevel !== matrixLevel) return false;
+      if (matrixOnlyLowConf && !r.isLowConfidence) return false;
+      if (
+        q &&
+        !`${r.disciplineTitle} ${r.topicText} ${r.evidenceNote} ${r.frequencySummary}`
+          .toLowerCase()
+          .includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [matrixDiscipline, matrixLevel, matrixOnlyLowConf, matrixSearch]);
 
   const radarScopedTopics = useMemo(
     () =>
@@ -413,20 +494,28 @@ export default function IncidenciaPage() {
               {(
                 [
                   {
+                    id: "mil_aocp_oficial",
+                    label: `AOCP Oficial/Cadete (${db.exams.filter((e) => e.area === "policia_militar" && e.examBoardId === "board-aocp" && inferExamCargoTier(e) === "oficial").length}p)`,
+                  },
+                  {
+                    id: "mil_aocp_soldado",
+                    label: `AOCP Soldado (${db.exams.filter((e) => e.area === "policia_militar" && e.examBoardId === "board-aocp" && inferExamCargoTier(e) === "soldado").length}p)`,
+                  },
+                  {
                     id: "mil_aocp",
-                    label: `Militares AOCP (${db.exams.filter((e) => e.area === "policia_militar" && e.examBoardId === "board-aocp").length} provas)`,
+                    label: `Militares AOCP Todas (${db.exams.filter((e) => e.area === "policia_militar" && e.examBoardId === "board-aocp").length}p)`,
                   },
                   {
                     id: "mil_all",
-                    label: `Todas Militares (${db.exams.filter((e) => e.area === "policia_militar").length} provas)`,
+                    label: `Todas Militares (${db.exams.filter((e) => e.area === "policia_militar").length}p)`,
                   },
                   {
                     id: "civil_all",
-                    label: `Polícia Civil (${db.exams.filter((e) => e.area === "policia_civil").length} provas)`,
+                    label: `Polícia Civil (${db.exams.filter((e) => e.area === "policia_civil").length}p)`,
                   },
                   {
                     id: "penal_all",
-                    label: `Polícia Penal (${db.exams.filter((e) => e.area === "policia_penal").length} provas)`,
+                    label: `Polícia Penal (${db.exams.filter((e) => e.area === "policia_penal").length}p)`,
                   },
                   { id: "custom", label: "Combinar manualmente" },
                 ] as const
@@ -519,10 +608,10 @@ export default function IncidenciaPage() {
                 </div>
               </div>
 
-              {/* Período */}
-              <div className="space-y-1.5">
+              {/* Período e Nível de Cargo */}
+              <div className="space-y-2">
                 <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
-                  Período (Anos)
+                  Período (Anos) & Nível Militar
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -539,6 +628,37 @@ export default function IncidenciaPage() {
                     onChange={(e) => setYearTo(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
                   />
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "oficial", label: "Oficial / Cadete" },
+                      { id: "soldado", label: "Soldado" },
+                    ] as const
+                  ).map((tier) => {
+                    const on = combinedCargoTiers.includes(tier.id);
+                    return (
+                      <button
+                        key={tier.id}
+                        type="button"
+                        onClick={() => {
+                          setCombinedCargoTiers((prev) =>
+                            prev.includes(tier.id)
+                              ? prev.filter((x) => x !== tier.id)
+                              : [...prev, tier.id]
+                          );
+                          setCombinedExamIds([]);
+                        }}
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border cursor-pointer ${
+                          on
+                            ? "bg-violet-700 text-white border-violet-700"
+                            : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700"
+                        }`}
+                      >
+                        {tier.label}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1096,6 +1216,13 @@ export default function IncidenciaPage() {
                         <div className="text-[11px] text-slate-500">
                           {row.totalQuestionCount} questão(ões) ({row.questionSharePercent}% do recorte)
                         </div>
+                        {(row.oficialExamsTotal > 0 || row.soldadoExamsTotal > 0) && (
+                          <div className="text-[10px] font-semibold text-violet-700 dark:text-violet-300 mt-0.5">
+                            {row.oficialExamsTotal > 0 && `Oficial/Cadete: ${row.oficialExamsPresent}/${row.oficialExamsTotal}`}
+                            {row.oficialExamsTotal > 0 && row.soldadoExamsTotal > 0 && " · "}
+                            {row.soldadoExamsTotal > 0 && `Soldado: ${row.soldadoExamsPresent}/${row.soldadoExamsTotal}`}
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -1103,6 +1230,16 @@ export default function IncidenciaPage() {
                           <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${meta.badge}`}>
                             {meta.label}
                           </span>
+                          {row.confidenceLevel === "baixa" && (
+                            <span className="rounded-full bg-amber-100 dark:bg-amber-950/60 border border-amber-300/70 dark:border-amber-800 px-2 py-0.5 text-[9px] font-bold text-amber-900 dark:text-amber-200">
+                              Estimativa baixa confiança (N={row.examsTotal})
+                            </span>
+                          )}
+                          {row.confidenceLevel === "moderada" && (
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                              Confiança moderada (N={row.examsTotal})
+                            </span>
+                          )}
                           {row.manuallyVerified && row.effectiveLevel !== row.computedLevel && (
                             <span className="text-[10px] text-slate-500">
                               Automática: {LEVEL_META[row.computedLevel].shortLabel}
@@ -1157,18 +1294,297 @@ export default function IncidenciaPage() {
         )}
       </section>
 
-      {/* Pendências Documentais Transparentes (Polícia Militar AOCP — PMES / PMSC) */}
+      {/* MATRIZ AUDITADA COMPLETA DO EDITAL Nº 001/2026 (PMPE OFICIAL QOPM — 9 PROVAS AOCP · 417 QUESTÕES · 269 ITENS) */}
+      {showEdital2026Section && (
+        <section className="rounded-2xl bg-white dark:bg-slate-900 border border-violet-200 dark:border-violet-900/70 shadow-xs overflow-hidden">
+          <div className="p-4 sm:p-5 bg-violet-50/70 dark:bg-violet-950/30 border-b border-violet-200/80 dark:border-violet-900/60 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-[#3B1569] text-amber-300 px-2.5 py-0.5 text-[10px] font-extrabold uppercase">
+                  Edital nº 001/2026 · 2º Tenente QOPM
+                </span>
+                <span className="text-[11px] font-bold text-violet-800 dark:text-violet-300">
+                  {EDITAL_2026_OFFICIAL_META.validatedExamsTotal} provas militares AOCP validadas (
+                  {EDITAL_2026_OFFICIAL_META.validatedOficialExams} Oficial/Cadete +{" "}
+                  {EDITAL_2026_OFFICIAL_META.validatedSoldadoExams} Soldado) ·{" "}
+                  {EDITAL_2026_OFFICIAL_META.inScopeQuestions} questões no escopo
+                </span>
+              </div>
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-slate-100">
+                Matriz Verticalizada Completa (100% do Edital — {EDITAL_2026_OFFICIAL_META.rowsTotal} assuntos e subtópicos)
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Inclui todos os itens oficiais literais (inclusive os de{" "}
+                <strong>Pouca Incidência</strong> e normas novas 2023–2026), com recorte separado{" "}
+                <strong>Oficial/Cadete vs Soldado</strong> e sinalização de{" "}
+                <strong>Baixa Confiança ({EDITAL_2026_OFFICIAL_META.lowConfidenceCount} itens)</strong>.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <a
+                href={EDITAL_2026_OFFICIAL_META.localPdfDownloadPath}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-[#3B1569] hover:bg-amber-300 transition"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Baixar PDF (24 págs)
+              </a>
+              <button
+                type="button"
+                onClick={() => setShowEdital2026Matrix((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#3B1569] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#4E1F88] transition cursor-pointer"
+              >
+                {showEdital2026Matrix ? (
+                  <>
+                    Ocultar Matriz <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    Explorar {EDITAL_2026_OFFICIAL_META.rowsTotal} Itens <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Resumo rápido dos números reconciliados */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-4 bg-slate-50/70 dark:bg-slate-950/40 border-b border-slate-200/70 dark:border-slate-800 text-xs">
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 px-3 py-2">
+              <div className="text-[10px] font-bold uppercase text-rose-700 dark:text-rose-300">Alta</div>
+              <div className="text-lg font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">
+                {EDITAL_2026_OFFICIAL_META.altaCount} itens
+              </div>
+            </div>
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-900/60 px-3 py-2">
+              <div className="text-[10px] font-bold uppercase text-amber-800 dark:text-amber-300">Média</div>
+              <div className="text-lg font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
+                {EDITAL_2026_OFFICIAL_META.mediaCount} itens
+              </div>
+            </div>
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-900/60 px-3 py-2">
+              <div className="text-[10px] font-bold uppercase text-blue-800 dark:text-blue-300">Pouca (mantidos 100%)</div>
+              <div className="text-lg font-extrabold text-blue-700 dark:text-blue-300 tabular-nums">
+                {EDITAL_2026_OFFICIAL_META.poucaCount} itens
+              </div>
+            </div>
+            <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-3 py-2">
+              <div className="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Baixa Confiança</div>
+              <div className="text-lg font-extrabold text-slate-800 dark:text-slate-100 tabular-nums">
+                {EDITAL_2026_OFFICIAL_META.lowConfidenceCount} itens
+              </div>
+            </div>
+          </div>
+
+          {showEdital2026Matrix && (
+            <div className="p-4 space-y-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={matrixSearch}
+                    onChange={(e) => {
+                      setMatrixSearch(e.target.value);
+                      setMatrixShowAll(false);
+                    }}
+                    placeholder="Buscar assunto, lei, súmula ou prova (ex.: 15.358, ANOVA, CEDAW, IPM)..."
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-8 pr-3 py-1.5 text-xs"
+                  />
+                </div>
+                <select
+                  value={matrixDiscipline}
+                  onChange={(e) => {
+                    setMatrixDiscipline(e.target.value);
+                    setMatrixShowAll(false);
+                  }}
+                  className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold max-w-[280px]"
+                >
+                  <option value="all">Todas as 12 disciplinas ({EDITAL_PMPE_2026_MATRIX.length})</option>
+                  {matrixDisciplineOptions.map(([key, title]) => (
+                    <option key={key} value={key}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      { id: "all", label: "Todas" },
+                      { id: "alta", label: "Alta" },
+                      { id: "media", label: "Média" },
+                      { id: "baixa", label: "Pouca" },
+                    ] as const
+                  ).map((lvl) => (
+                    <button
+                      key={lvl.id}
+                      type="button"
+                      onClick={() => {
+                        setMatrixLevel(lvl.id);
+                        setMatrixShowAll(false);
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                        matrixLevel === lvl.id
+                          ? "bg-[#3B1569] text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      {lvl.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={matrixOnlyLowConf}
+                    onChange={(e) => {
+                      setMatrixOnlyLowConf(e.target.checked);
+                      setMatrixShowAll(false);
+                    }}
+                    className="rounded border-slate-300"
+                  />
+                  Somente baixa confiança
+                </label>
+              </div>
+
+              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                Exibindo <strong>{matrixShowAll ? filteredMatrixRows.length : Math.min(30, filteredMatrixRows.length)}</strong> de{" "}
+                <strong>{filteredMatrixRows.length}</strong> assunto(s) do Edital nº 001/2026.
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-slate-500">
+                      <th className="py-2.5 px-3 font-semibold">Disciplina / Item Oficial (Edital 001/2026)</th>
+                      <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Incidência</th>
+                      <th className="py-2.5 px-3 font-semibold whitespace-nowrap">Provas (Of/Cad · Sd)</th>
+                      <th className="py-2.5 px-3 font-semibold">Evidências e Confiança</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {(matrixShowAll ? filteredMatrixRows : filteredMatrixRows.slice(0, 30)).map((mRow) => {
+                      const badgeMeta = LEVEL_META[mRow.incidenceLevel];
+                      return (
+                        <tr key={mRow.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="py-2.5 px-3">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="h-2 w-2 rounded-full shrink-0"
+                                style={{ backgroundColor: mRow.subjectColor }}
+                              />
+                              <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">
+                                {mRow.subjectShortName}
+                              </span>
+                            </div>
+                            <div className={`text-xs text-slate-800 dark:text-slate-100 mt-0.5 ${mRow.isSubitem ? "pl-3 font-medium" : "font-bold"}`}>
+                              {mRow.isSubitem ? `↳ ${mRow.topicText}` : mRow.topicText}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeMeta.badge}`}>
+                              {badgeMeta.shortLabel}
+                            </span>
+                            {mRow.isLowConfidence && (
+                              <div className="text-[9px] font-bold text-amber-700 dark:text-amber-300 mt-1">
+                                Baixa confiança
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200 tabular-nums text-[11px]">
+                            {mRow.frequencySummary}
+                          </td>
+                          <td className="py-2.5 px-3 text-[11px] text-slate-600 dark:text-slate-300 max-w-md">
+                            {mRow.evidenceNote}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {!matrixShowAll && filteredMatrixRows.length > 30 && (
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => setMatrixShowAll(true)}
+                    className="rounded-xl border border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/40 px-4 py-2 text-xs font-bold text-violet-800 dark:text-violet-200 hover:bg-violet-100 cursor-pointer"
+                  >
+                    Mostrar todos os {filteredMatrixRows.length} itens filtrados
+                  </button>
+                </div>
+              )}
+
+              {/* Transparência das 9 provas validadas da Matriz 2026 */}
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200 dark:border-slate-800 p-3.5 space-y-2">
+                <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  9 Provas Militares Oficiais Validadas na Matriz do Edital 2026 (4 Oficial/Cadete + 5 Soldado)
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  {AUDITED_AOCP_EXAMS_SOURCES.filter((s) => s.status === "VALIDADA").map((src) => (
+                    <div
+                      key={`${src.contest}-${src.position}-${src.year}`}
+                      className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 text-[11px] space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-bold text-slate-900 dark:text-slate-100 truncate">
+                          {src.contest} · {src.year}
+                        </span>
+                        <span
+                          className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${
+                            src.cargoTier === "oficial"
+                              ? "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200"
+                              : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          }`}
+                        >
+                          {src.cargoTier === "oficial" ? "Oficial/Cad." : "Soldado"}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {src.position} · {src.questionsScope}
+                      </div>
+                      <div className="flex gap-2.5">
+                        <a
+                          href={src.bookletUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-0.5 text-[10px] font-bold text-violet-700 dark:text-violet-400 hover:underline"
+                        >
+                          Caderno <ExternalLink className="h-2.5 w-2.5" />
+                        </a>
+                        {src.keyUrl && (
+                          <a
+                            href={src.keyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                          >
+                            Gabarito <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Pendências Documentais Transparentes (LOCALIZADA vs INDISPONÍVEL — Verificação Online 16/12/2026) */}
       {(radar.areasIncluded.includes("policia_militar") ||
         selectedContestObj.area === "policia_militar") && (
         <section className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 space-y-2.5">
           <div className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2">
             <Info className="h-4 w-4 text-violet-600" />
-            Provas Militares AOCP Pesquisadas com Caderno Pendente na Fonte Oficial
+            Provas Militares AOCP Pesquisadas e NÃO Computadas (Status LOCALIZADA ou INDISPONÍVEL)
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Em respeito à regra de procedência 100% real (sem enunciados inventados), os certames
-            abaixo possuem gabarito definitivo localizado, mas ainda não tiveram o caderno de prova
-            publicado abertamente pela banca:
+            Em respeito à regra de procedência 100% verificável (sem enunciados inventados e sem contabilizar
+            provas não analisadas), os certames abaixo têm caderno restrito à Área do Candidato ou indisponível
+            na fonte oficial:
           </p>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
             {PENDING_OFFICIAL_EXAMS_CATALOG.map((item) => (
@@ -1176,8 +1592,21 @@ export default function IncidenciaPage() {
                 key={item.title}
                 className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 text-[11px] space-y-1"
               >
-                <div className="font-bold text-slate-800 dark:text-slate-100">
-                  {item.title} ({item.boardName})
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-slate-800 dark:text-slate-100">
+                    {item.title} ({item.boardName})
+                  </div>
+                  {item.availabilityStatus && (
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase shrink-0 ${
+                        item.availabilityStatus === "LOCALIZADA"
+                          ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
+                          : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      }`}
+                    >
+                      {item.availabilityStatus}
+                    </span>
+                  )}
                 </div>
                 <div className="text-slate-500 dark:text-slate-400">{item.statusNote}</div>
                 <div className="flex gap-3 pt-0.5">

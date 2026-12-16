@@ -156,6 +156,7 @@ try {
         path.join(ROOT, "src/lib/equivalence.ts"),
         path.join(ROOT, "src/lib/questionFilters.ts"),
         path.join(ROOT, "src/lib/radarEngine.ts"),
+        path.join(ROOT, "src/data/editalPmpe2026Matrix.ts"),
       ],
     })
   );
@@ -656,6 +657,170 @@ try {
     pass("Migração v4.2 -> v4.3 e bugfix cross-concurso: 100% do histórico real preservado, Estatística injetada no migrate e no restore replace, e erros cross-concurso contabilizados corretamente");
   } else {
     fail(`Falha na migração v4.3/cross-concurso: rlmName=${migratedV43.subjects.find((s) => s.id === "sub-qopm-rlm")?.name}, pendingErr=${qopmRlmPerf?.pendingErrors}, replaceOk=${replacedV43.ok}`);
+  }
+
+  console.log("\n=== 8. TESTES v4.4 (EDITAL Nº 001/2026 PMPE OFICIAL, SEPARAÇÃO OFICIAL VS SOLDADO, ZERO DUPLICIDADES E RADAR AUDITADO) ===");
+  const {
+    EDITAL_2026_OFFICIAL_META,
+    EDITAL_PMPE_2026_MATRIX,
+    AUDITED_AOCP_EXAMS_SOURCES,
+  } = require(path.join(distSrc, "data/editalPmpe2026Matrix.js"));
+
+  // 8.1 Edital nº 001/2026 vigente e PDF estático incluído no build
+  const curQopmEdital = baseDb.editalDocuments.find((e) => e.contestId === "contest-pmpe-qopm" && e.isCurrent);
+  const pdfOutPath = path.join(ROOT, "out/docs/edital-verticalizado-pmpe-2026-oficial.pdf");
+  const migrationPath = path.join(ROOT, "supabase/migrations/20261216140000_edital_2026_radar_metadata.sql");
+  if (
+    curQopmEdital?.id === "edital-qopm-2026" &&
+    curQopmEdital.year === 2026 &&
+    curQopmEdital.topics.length >= 14 &&
+    fs.existsSync(pdfOutPath) &&
+    fs.statSync(pdfOutPath).size > 100_000 &&
+    fs.existsSync(migrationPath)
+  ) {
+    pass(`Edital nº 001/2026 vigente (${curQopmEdital.topics.length} blocos/tópicos), PDF verticalizado no build (${Math.round(fs.statSync(pdfOutPath).size / 1024)} KB) e migration SQL versionada confirmados`);
+  } else {
+    fail(`Falha Edital 2026/PDF/Migration: edital=${curQopmEdital?.id}, pdf=${fs.existsSync(pdfOutPath)}, mig=${fs.existsSync(migrationPath)}`);
+  }
+
+  // 8.2 Zero duplicidade de disciplinas, assuntos, subassuntos e equivalências
+  const hasDup = (arr, keyFn) => arr.length !== new Set(arr.map(keyFn)).size;
+  const dupChecks = {
+    csubId: hasDup(baseDb.canonicalSubjects, (x) => x.id),
+    csubSlug: hasDup(baseDb.canonicalSubjects, (x) => x.slug),
+    ctopId: hasDup(baseDb.canonicalTopics, (x) => x.id),
+    ctopSlug: hasDup(baseDb.canonicalTopics, (x) => x.slug),
+    csubtopId: hasDup(baseDb.canonicalSubtopics, (x) => x.id),
+    csubtopSlug: hasDup(baseDb.canonicalSubtopics, (x) => x.slug),
+    subId: hasDup(baseDb.subjects, (x) => x.id),
+    topId: hasDup(baseDb.topics, (x) => x.id),
+    eqId: hasDup(baseDb.editalEquivalences, (x) => x.id),
+    eqComposite: hasDup(
+      baseDb.editalEquivalences,
+      (x) => `${x.contestId}::${x.canonicalTopicId}::${x.canonicalSubtopicId || ""}`
+    ),
+  };
+  if (Object.values(dupChecks).every((v) => v === false)) {
+    pass(`Zero duplicidades na taxonomia completa (${baseDb.canonicalSubjects.length} disciplinas, ${baseDb.canonicalTopics.length} assuntos, ${baseDb.canonicalSubtopics.length} subassuntos, ${baseDb.editalEquivalences.length} equivalências)`);
+  } else {
+    fail(`Duplicidade detectada na taxonomia: ${JSON.stringify(dupChecks)}`);
+  }
+
+  // 8.3 Separação estrita Oficial QOPM vs Soldado (sem História de PE no QOPM; Inglês e Espanhol separados no QOPM)
+  const qopmSubjectIds = new Set(baseDb.subjects.filter((s) => s.contestId === "contest-pmpe-qopm").map((s) => s.id));
+  const sdSubjectIds = new Set(baseDb.subjects.filter((s) => s.contestId === "contest-pmpe-sd").map((s) => s.id));
+  const qopmHasHistPeEq = baseDb.editalEquivalences.some(
+    (e) => e.contestId === "contest-pmpe-qopm" && e.canonicalSubjectId === "csub-histpe"
+  );
+  const sdHasHistPeEq = baseDb.editalEquivalences.some(
+    (e) => e.contestId === "contest-pmpe-sd" && e.canonicalSubjectId === "csub-histpe"
+  );
+  if (
+    !qopmSubjectIds.has("sub-qopm-histpe") &&
+    !qopmHasHistPeEq &&
+    sdSubjectIds.has("sub-sd-histpe") &&
+    sdHasHistPeEq &&
+    qopmSubjectIds.has("sub-qopm-ingles") &&
+    qopmSubjectIds.has("sub-qopm-espanhol") &&
+    qopmSubjectIds.has("sub-qopm-dh")
+  ) {
+    pass("Separação estrita Oficial QOPM vs Soldado: História de PE restrita a Soldado; Inglês, Espanhol e Direitos e Garantias Fundamentais ativos no QOPM");
+  } else {
+    fail(`Falha separação Oficial vs Soldado: qopmHist=${qopmHasHistPeEq}, sdHist=${sdHasHistPeEq}, ing=${qopmSubjectIds.has("sub-qopm-ingles")}, esp=${qopmSubjectIds.has("sub-qopm-espanhol")}`);
+  }
+
+  // 8.4 Auditoria matemática exata da Matriz Edital 001/2026 (269 linhas = 80 ALTA + 85 MÉDIA + 104 POUCA, 58 baixa confiança)
+  const mAlta = EDITAL_PMPE_2026_MATRIX.filter((r) => r.incidenceLevel === "alta").length;
+  const mMedia = EDITAL_PMPE_2026_MATRIX.filter((r) => r.incidenceLevel === "media").length;
+  const mPouca = EDITAL_PMPE_2026_MATRIX.filter((r) => r.incidenceLevel === "baixa").length;
+  const mLowConf = EDITAL_PMPE_2026_MATRIX.filter((r) => r.isLowConfidence).length;
+  const validatedSourcesCount = AUDITED_AOCP_EXAMS_SOURCES.filter((s) => s.status === "VALIDADA").length;
+  if (
+    EDITAL_PMPE_2026_MATRIX.length === 269 &&
+    mAlta === 80 &&
+    mMedia === 85 &&
+    mPouca === 104 &&
+    mAlta + mMedia + mPouca === EDITAL_2026_OFFICIAL_META.rowsTotal &&
+    mLowConf === 58 &&
+    validatedSourcesCount === 9
+  ) {
+    pass("Matriz Auditada Edital 001/2026 reconciliada 100%: 269 itens (80 ALTA + 85 MÉDIA + 104 POUCA · 58 baixa confiança · 9 provas AOCP validadas)");
+  } else {
+    fail(`Divergência na Matriz 2026: len=${EDITAL_PMPE_2026_MATRIX.length}, alta=${mAlta}, media=${mMedia}, pouca=${mPouca}, lowConf=${mLowConf}, val=${validatedSourcesCount}`);
+  }
+
+  // 8.5 Radar com recorte separado Oficial/Cadete vs Soldado (sem contaminar Oficial com Soldado)
+  const radarAocpOf = computeRadarAnalysis(baseDb, {
+    mode: "combined",
+    areas: ["policia_militar"],
+    boardIds: ["board-aocp"],
+    cargoTiers: ["oficial"],
+    combinedLabel: "AOCP Oficial/Cadete",
+  });
+  const radarAocpSd = computeRadarAnalysis(baseDb, {
+    mode: "combined",
+    areas: ["policia_militar"],
+    boardIds: ["board-aocp"],
+    cargoTiers: ["soldado"],
+    combinedLabel: "AOCP Soldado",
+  });
+  if (
+    radarAocpOf.totalExamsAnalyzed >= 3 &&
+    radarAocpOf.soldadoExamsCount === 0 &&
+    radarAocpOf.oficialExamsCount === radarAocpOf.totalExamsAnalyzed &&
+    radarAocpSd.totalExamsAnalyzed >= 4 &&
+    radarAocpSd.oficialExamsCount === 0 &&
+    radarAocpSd.soldadoExamsCount === radarAocpSd.totalExamsAnalyzed &&
+    radarAocpOf.topics.every((t) => t.soldadoExamsPresent === 0 && Boolean(t.confidenceLevel))
+  ) {
+    pass(`Radar com recorte separado por cargo: AOCP Oficial/Cadete=${radarAocpOf.totalExamsAnalyzed}p (0 Soldado) · AOCP Soldado=${radarAocpSd.totalExamsAnalyzed}p (0 Oficial) · níveis de confiança calculados`);
+  } else {
+    fail(`Falha recorte cargo Radar: of=${radarAocpOf.oficialExamsCount}/${radarAocpOf.totalExamsAnalyzed} (sd=${radarAocpOf.soldadoExamsCount}), sd=${radarAocpSd.soldadoExamsCount}/${radarAocpSd.totalExamsAnalyzed} (of=${radarAocpSd.oficialExamsCount})`);
+  }
+
+  // 8.6 Migração v4.3 -> v4.4 preservando 100% do histórico da usuária (incluindo sessões em sub-qopm-dh e sub-qopm-estatistica)
+  const legacyV43 = JSON.parse(JSON.stringify(baseDb));
+  legacyV43.editalDocuments = legacyV43.editalDocuments.filter((ed) => ed.id !== "edital-qopm-2026");
+  legacyV43.editalDocuments.forEach((ed) => {
+    if (ed.id === "edital-qopm-2023") ed.isCurrent = true;
+  });
+  legacyV43.subjects = legacyV43.subjects
+    .filter((s) => s.id !== "sub-qopm-ingles" && s.id !== "sub-qopm-espanhol")
+    .map((s) => (s.id === "sub-qopm-dh" ? { ...s, name: "Direitos Humanos", shortName: "Dir. Humanos" } : s));
+  legacyV43.studySessions = [
+    {
+      id: "sess-emy-dh-test",
+      userId: legacyV43.user.id,
+      contestId: "contest-pmpe-qopm",
+      subjectId: "sub-qopm-dh",
+      canonicalSubjectId: "csub-dh",
+      topicName: "DUDH",
+      mode: "manual",
+      durationMinutes: 30,
+      questionsSolved: 0,
+      questionsCorrect: 0,
+      notes: "",
+      sessionDate: "2026-12-09",
+      createdAt: "2026-12-14T22:00:00Z",
+    },
+  ];
+  const migratedV44 = migrateDatabaseToV2(legacyV43);
+  const migratedEd2026 = migratedV44.editalDocuments.find((ed) => ed.id === "edital-qopm-2026");
+  const migratedEd2023 = migratedV44.editalDocuments.find((ed) => ed.id === "edital-qopm-2023");
+  const migratedDhSub = migratedV44.subjects.find((s) => s.id === "sub-qopm-dh");
+  if (
+    migratedEd2026?.isCurrent === true &&
+    migratedEd2023?.isCurrent === false &&
+    migratedDhSub?.name === "Direitos e Garantias Fundamentais" &&
+    migratedDhSub?.color === "#4338CA" &&
+    migratedV44.subjects.some((s) => s.id === "sub-qopm-ingles") &&
+    migratedV44.subjects.some((s) => s.id === "sub-qopm-espanhol") &&
+    migratedV44.studySessions.length === 1 &&
+    migratedV44.studySessions[0].id === "sess-emy-dh-test"
+  ) {
+    pass("Migração não-destrutiva v4.3 -> v4.4: Edital 001/2026 promovido, Inglês/Espanhol injetados, cor/ID de sub-qopm-dh preservados e 100% das sessões intactas");
+  } else {
+    fail(`Falha migração v4.4: ed26=${migratedEd2026?.isCurrent}, ed23=${migratedEd2023?.isCurrent}, dh=${migratedDhSub?.name}, sess=${migratedV44.studySessions.length}`);
   }
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

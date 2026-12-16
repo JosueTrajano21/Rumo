@@ -868,25 +868,34 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
   if (!raw || !Array.isArray(raw.contests)) return seed;
 
   const existingSubjectsMap = new Map(SEED_SUBJECTS.map((s) => [s.id, s]));
-  const mergedSubjects: typeof SEED_SUBJECTS = (raw.subjects ?? seed.subjects).map((s) => {
-    const seedMatch = existingSubjectsMap.get(s.id);
-    // Separação obrigatória RLM / Estatística: atualiza rótulos legados mesclados em snapshots antigos
-    if (s.id === "sub-qopm-rlm" && seedMatch) {
+  const hasPersonalHistPeQopm =
+    (raw.studySessions ?? []).some((s) => s.subjectId === "sub-qopm-histpe") ||
+    (raw.userAnswers ?? []).some((a) => a.subjectId === "sub-qopm-histpe") ||
+    (raw.studyCalendar ?? []).some((c) => c.subjectId === "sub-qopm-histpe") ||
+    (raw.flashcards ?? []).some((f) => f.subjectId === "sub-qopm-histpe");
+
+  const mergedSubjects: typeof SEED_SUBJECTS = (raw.subjects ?? seed.subjects)
+    .filter((s) => s.id !== "sub-qopm-histpe" || hasPersonalHistPeQopm)
+    .map((s) => {
+      const seedMatch = existingSubjectsMap.get(s.id);
+      // Separação obrigatória RLM / Estatística + nomenclatura oficial Edital 001/2026 em QOPM (preservando ID e cor!)
+      if ((s.id === "sub-qopm-rlm" || s.id === "sub-qopm-dh") && seedMatch) {
+        return {
+          ...s,
+          name: seedMatch.name,
+          shortName: seedMatch.shortName,
+          canonicalSubjectId: seedMatch.canonicalSubjectId,
+          weight: seedMatch.weight,
+          orderIndex: seedMatch.orderIndex,
+        };
+      }
       return {
         ...s,
-        name: seedMatch.name,
-        shortName: seedMatch.shortName,
-        canonicalSubjectId: seedMatch.canonicalSubjectId,
-        orderIndex: seedMatch.orderIndex,
+        canonicalSubjectId: s.canonicalSubjectId ?? seedMatch?.canonicalSubjectId,
+        orderIndex: seedMatch?.orderIndex ?? s.orderIndex,
       };
-    }
-    return {
-      ...s,
-      canonicalSubjectId: s.canonicalSubjectId ?? seedMatch?.canonicalSubjectId,
-      orderIndex: seedMatch?.orderIndex ?? s.orderIndex,
-    };
-  });
-  // Garante novas disciplinas complementares (incl. Estatística separada) sem remover as existentes
+    });
+  // Garante novas disciplinas do Edital 001/2026 (incl. Inglês, Espanhol e Estatística) sem remover as existentes
   for (const seedSub of SEED_SUBJECTS) {
     if (!mergedSubjects.some((s) => s.id === seedSub.id)) {
       mergedSubjects.push(seedSub);
@@ -1011,29 +1020,57 @@ export function migrateDatabaseToV2(raw: Partial<AppDatabase>): AppDatabase {
     if (t.id === "top-rlm-comb" && def) return def;
     return t;
   });
-  const normalizedRawEquivalences = (raw.editalEquivalences ?? seed.editalEquivalences).map((eq) => {
-    const def = seedEqMap.get(eq.id);
-    if (
-      def &&
-      eq.id.startsWith("eq-rlm-estat-") &&
-      /estat[íi]stica/i.test(eq.editalTopicLabel)
-    ) {
-      return { ...eq, editalTopicLabel: def.editalTopicLabel };
-    }
-    return eq;
-  });
+  const REMOVED_SOLDIER_ONLY_EQ_IDS_FROM_QOPM = new Set([
+    "eq-histpe-contest-pmpe-qopm",
+    "eq-histpe-col-contest-pmpe-qopm",
+  ]);
+  const normalizedRawEquivalences = (raw.editalEquivalences ?? seed.editalEquivalences)
+    .filter((eq) => !REMOVED_SOLDIER_ONLY_EQ_IDS_FROM_QOPM.has(eq.id))
+    .map((eq) => {
+      const def = seedEqMap.get(eq.id);
+      if (
+        def &&
+        eq.id.startsWith("eq-rlm-estat-") &&
+        /estat[íi]stica/i.test(eq.editalTopicLabel)
+      ) {
+        return { ...eq, editalTopicLabel: def.editalTopicLabel };
+      }
+      return eq;
+    });
 
-  // Atualiza item et-24-10 do edital QOPM 2023 para refletir Estatística como disciplina distinta
+  // Atualiza editais de QOPM promovendo Edital nº 001/2026 como referência oficial vigente,
+  // preservando integralmente editais anteriores (2023 e 2018) e quaisquer editais importados pela usuária!
+  const seedEdital2026 = seed.editalDocuments.find((ed) => ed.id === "edital-qopm-2026");
   const seedEditalTopicEt2410 = seed.editalDocuments
     .find((ed) => ed.id === "edital-qopm-2023")
     ?.topics.find((t) => t.id === "et-24-10");
-  const normalizedEditalDocuments = (raw.editalDocuments ?? seed.editalDocuments).map((ed) => {
-    if (ed.id !== "edital-qopm-2023" || !seedEditalTopicEt2410) return ed;
-    return {
-      ...ed,
-      topics: ed.topics.map((t) => (t.id === "et-24-10" ? seedEditalTopicEt2410 : t)),
-    };
+  const rawEditals = raw.editalDocuments ?? seed.editalDocuments;
+  const hasCustomNewerQopmEdital = rawEditals.some(
+    (ed) =>
+      ed.contestId === "contest-pmpe-qopm" &&
+      ed.provenance !== "official" &&
+      ed.year >= 2026 &&
+      ed.id !== "edital-qopm-2026"
+  );
+  const baseNormalizedEditals = rawEditals.map((ed) => {
+    if (ed.id === "edital-qopm-2026" && seedEdital2026) {
+      return { ...seedEdital2026, isCurrent: !hasCustomNewerQopmEdital };
+    }
+    if (ed.id === "edital-qopm-2023") {
+      return {
+        ...ed,
+        isCurrent: false,
+        topics: seedEditalTopicEt2410
+          ? ed.topics.map((t) => (t.id === "et-24-10" ? seedEditalTopicEt2410 : t))
+          : ed.topics,
+      };
+    }
+    return ed;
   });
+  const normalizedEditalDocuments =
+    seedEdital2026 && !baseNormalizedEditals.some((ed) => ed.id === "edital-qopm-2026")
+      ? [{ ...seedEdital2026, isCurrent: !hasCustomNewerQopmEdital }, ...baseNormalizedEditals]
+      : baseNormalizedEditals;
 
   const mergedCanonicalSubjects = mergeById(normalizedRawCanonSubs, seed.canonicalSubjects);
   const mergedCanonicalTopics = mergeById(normalizedRawCanonTopics, seed.canonicalTopics);
